@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Finanzas y Plan - Docente - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script type="text/javascript" src="https://checkout.wompi.co/widget.js"></script>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="../cursos/mis-cursos.html">Mis Cursos</a>
+        <a href="finanzas.html" class="active">Finanzas y Plan</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <h1 style="margin-bottom:0.35rem;">Finanzas y Plan de Creador</h1>
+    <p style="color:var(--text-light);margin-bottom:1.5rem;">Administra tu plan Free o Pro, tu codigo de venta directa, tus saldos, liquidaciones y metodos de cobro.</p>
+
+    <div id="mensajePagina" class="alert" style="display:none;margin-bottom:1.25rem;"></div>
+
+    <div class="grid grid-4" id="resumenCards" style="margin-bottom:1.75rem;">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i data-lucide="badge-check"></i></div>
+            <div class="stat-value" id="resumenPlan">-</div>
+            <div class="stat-label">Plan actual</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green"><i data-lucide="wallet"></i></div>
+            <div class="stat-value" id="resumenDisponible">$0</div>
+            <div class="stat-label">Saldo disponible</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon orange"><i data-lucide="hourglass"></i></div>
+            <div class="stat-value" id="resumenPendiente">$0</div>
+            <div class="stat-label">En reserva (7 dias)</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon purple"><i data-lucide="landmark"></i></div>
+            <div class="stat-value" id="resumenLiquidacion">$0</div>
+            <div class="stat-label">En liquidacion / pagado</div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.25rem;">Tu plan</h2>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:1rem;">Free y Pro tienen recaudo centralizado en la plataforma. Las suscripciones Pro se pagan por Wompi y no tienen cobro automatico: recibiras recordatorios antes del vencimiento.</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:1rem;">
+                <div class="billing-toggle" role="tablist" aria-label="Periodo de suscripcion">
+                    <button type="button" id="btnPeriodoMensual" class="billing-period active" role="tab" aria-selected="true" data-periodo="MENSUAL" onclick="cambiarPeriodoPlanes('MENSUAL')">Mensual</button>
+                    <button type="button" id="btnPeriodoAnual" class="billing-period" role="tab" aria-selected="false" data-periodo="ANUAL" onclick="cambiarPeriodoPlanes('ANUAL')">Anual <span class="billing-save">(ahorra 2 meses)</span></button>
+                </div>
+                <span id="planPeriodoNota" style="color:var(--text-light);font-size:0.82rem;">Precios en COP. Pago manual con Wompi.</span>
+            </div>
+            <div class="grid grid-2" id="planesContainer">
+                <div class="empty-state"><div class="icon"><i data-lucide="credit-card"></i></div><h3>Cargando plan...</h3></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.5rem;">Venta directa</h2>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:0.75rem;">Comparte tus cursos con tu codigo de creador. Cuando alguien compra usando <strong>?ref=TU_CODIGO</strong> en el enlace del curso, la venta se registra como directa y aplica la comision de venta directa de tu plan.</p>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+                <input type="text" id="codigoDirecto" class="form-control" readonly style="max-width:260px;font-family:monospace;font-weight:700;" value="-">
+                <button type="button" class="btn btn-outline" onclick="copiarCodigo()"><i data-lucide="copy"></i> Copiar codigo</button>
+                <span style="color:var(--text-light);font-size:0.85rem;">Ejemplo: <code>cursos/detalle.html?id=ID_DEL_CURSO&amp;ref=CODIGO</code></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.75rem;">Calendario de cortes y saldos</h2>
+            <div class="grid grid-3" id="calendarioContainer"></div>
+            <p style="color:var(--text-light);font-size:0.85rem;margin-top:0.75rem;">La fecha ancla es tu primera suscripcion pagada o tu primera venta aprobada. Los cortes son mensuales en la misma fecha, con reserva de 7 dias para contracargos y pago minimo de $50.000 COP. Si el saldo no alcanza el minimo, se acumula para el siguiente corte.</p>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.25rem;">Metodos de cobro</h2>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:1rem;">Registra cuenta bancaria, Nequi o Bre-B. Los datos se guardan cifrados en la base de datos y solo se muestran enmascarados. Nunca ingreses datos de tarjetas ni CVV.</p>
+            <form id="formMetodo" onsubmit="enviarMetodo(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.75rem;align-items:end;margin-bottom:1.25rem;">
+                <div class="form-group" style="margin:0;">
+                    <label for="metodoTipo">Tipo de metodo</label>
+                    <select id="metodoTipo" class="form-control" onchange="actualizarCamposMetodo()">
+                        <option value="CUENTA_BANCARIA">Cuenta bancaria</option>
+                        <option value="NEQUI">Nequi</option>
+                        <option value="BRE_B">Bre-B</option>
+                    </select>
+                </div>
+                <div class="form-group campo-banco" style="margin:0;">
+                    <label for="metodoBanco">Banco</label>
+                    <input type="text" id="metodoBanco" class="form-control" maxlength="100" placeholder="Ej: Bancolombia">
+                </div>
+                <div class="form-group campo-banco" style="margin:0;">
+                    <label for="metodoTipoCuenta">Tipo de cuenta</label>
+                    <select id="metodoTipoCuenta" class="form-control">
+                        <option value="AHORROS">Ahorros</option>
+                        <option value="CORRIENTE">Corriente</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="metodoNumero" id="labelNumeroMetodo">Numero de cuenta</label>
+                    <input type="text" id="metodoNumero" class="form-control" maxlength="50" autocomplete="off" placeholder="Solo digitos">
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="metodoTitular">Titular</label>
+                    <input type="text" id="metodoTitular" class="form-control" maxlength="120" placeholder="Nombre completo">
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="metodoTipoDocumento">Tipo documento</label>
+                    <input type="text" id="metodoTipoDocumento" class="form-control" maxlength="10" placeholder="CC / NIT / CE">
+                </div>
+                <div class="form-group" style="margin:0;">
+                    <label for="metodoDocumento">Documento</label>
+                    <input type="text" id="metodoDocumento" class="form-control" maxlength="20" placeholder="Opcional">
+                </div>
+                <div class="form-group" style="margin:0;display:flex;align-items:center;gap:0.5rem;padding-bottom:0.5rem;">
+                    <input type="checkbox" id="metodoPredeterminado">
+                    <label for="metodoPredeterminado" style="margin:0;font-size:0.9rem;">Predeterminado</label>
+                </div>
+                <div style="grid-column:1/-1;">
+                    <button type="submit" class="btn btn-primary"><i data-lucide="plus"></i> Agregar metodo de cobro</button>
+                </div>
+            </form>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Metodo</th><th>Detalle</th><th>Estado</th><th>Predeterminado</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaMetodos"><tr><td colspan="5" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.75rem;">Suscripciones de creador</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Plan</th><th>Periodo</th><th>Inicio</th><th>Fin</th><th>Estado</th><th>Recordatorio</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaSuscripciones"><tr><td colspan="7" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.75rem;">Movimientos y saldos</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Fecha</th><th>Tipo</th><th>Descripcion</th><th>Monto</th><th>Estado</th><th>Disponible desde</th></tr></thead>
+                    <tbody id="tablaMovimientos"><tr><td colspan="6" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.75rem;">Mis liquidaciones</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Corte</th><th>Periodo</th><th>Bruto</th><th>Comisiones</th><th>Retenciones</th><th>Neto</th><th>Estado</th><th>Metodo</th><th>Pago</th></tr></thead>
+                    <tbody id="tablaLiquidaciones"><tr><td colspan="9" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+            <p style="color:var(--text-light);font-size:0.85rem;margin-top:0.75rem;" id="notaPagosTerceros"></p>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/wompi.js"></script>
+<script>
+const usuario = requireAuth('DOCENTE');
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol || 'DOCENTE';
+
+let datosPanel = null;
+let periodoPlanes = 'MENSUAL';
+
+function cambiarPeriodoPlanes(periodo) {
+    periodoPlanes = (periodo === 'ANUAL') ? 'ANUAL' : 'MENSUAL';
+    actualizarTogglePeriodo();
+    if (datosPanel) renderizarPlanes(datosPanel);
+}
+
+function actualizarTogglePeriodo() {
+    document.querySelectorAll('.billing-period').forEach(btn => {
+        const activo = btn.dataset.periodo === periodoPlanes;
+        btn.classList.toggle('active', activo);
+        btn.setAttribute('aria-selected', activo ? 'true' : 'false');
+    });
+    const nota = document.getElementById('planPeriodoNota');
+    if (nota) {
+        nota.textContent = periodoPlanes === 'ANUAL'
+            ? 'Precios anuales en COP. El plan Pro anual ahorra 2 meses.'
+            : 'Precios mensuales en COP. Pago manual con Wompi.';
+    }
+}
+
+function renderizarPlanes(d) {
+    const cont = document.getElementById('planesContainer');
+    if (!cont) return;
+    const plan = d.planActual || { nombre: 'Free', codigo: 'FREE' };
+    const planes = Array.isArray(d.planes) ? d.planes : [];
+    const esAnual = periodoPlanes === 'ANUAL';
+    cont.innerHTML = planes.map(p => {
+        const actual = plan && p.codigo === plan.codigo;
+        const esPro = p.codigo === 'PRO';
+        const esFree = p.codigo === 'FREE';
+        const mensual = Number(p.precioMensual || 0);
+        const anual = Number(p.precioAnual || 0);
+        const precio = esAnual ? anual : mensual;
+        const ahorro = (mensual * 12) - anual;
+        const equivalente = esAnual && mensual > 0 ? (anual / 12) : 0;
+        const beneficios = esPro
+            ? [
+                'Comisión 10% en venta directa y por plataforma',
+                esAnual ? 'Acceso por 12 meses con 2 meses de ahorro' : 'Acceso por 30 días con renovación manual',
+                'Recordatorios antes del vencimiento',
+                'Recaudo centralizado y liquidación mensual'
+            ]
+            : [
+                'Comisión 20% en venta directa con tu código',
+                'Comisión 35% en ventas por plataforma',
+                'Sin costo de suscripción',
+                'Recaudo centralizado y liquidación mensual'
+            ];
+        let precioHtml = '';
+        if (esFree) {
+            precioHtml = '<div style="display:flex;align-items:baseline;gap:0.35rem;margin:0.35rem 0 0.35rem 0;"><span style="font-size:1.75rem;font-weight:800;">$0</span><span style="color:var(--text-light);font-size:0.9rem;">/mes</span></div>' +
+                '<p style="color:var(--text-light);font-size:0.82rem;margin:0 0 0.5rem 0;">Siempre gratis. No requiere pago.</p>';
+        } else {
+            precioHtml = '<div style="display:flex;align-items:baseline;gap:0.35rem;margin:0.35rem 0 0.15rem 0;"><span style="font-size:1.75rem;font-weight:800;">' + money(precio) + '</span><span style="color:var(--text-light);font-size:0.9rem;">/ ' + (esAnual ? 'año' : 'mes') + '</span></div>' +
+                (esAnual
+                    ? '<p style="color:var(--text-light);font-size:0.82rem;margin:0 0 0.4rem 0;">Equivale a ' + money(equivalente) + ' / mes' + (ahorro > 0 ? ' &middot; <strong style="color:var(--success);">Ahorras ' + money(ahorro) + '</strong>' : '') + '</p>'
+                    : '<p style="color:var(--text-light);font-size:0.82rem;margin:0 0 0.4rem 0;">Facturación mensual manual con Wompi.</p>');
+        }
+        let acciones = '';
+        if (esPro) {
+            acciones = `
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.9rem;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="suscribirPro('${periodoPlanes}')">${actual ? 'Renovar' : 'Elegir'} Pro ${esAnual ? 'anual' : 'mensual'} (${money(precio)})</button>
+                </div>`;
+        } else if (esFree) {
+            acciones = '<p style="color:var(--text-light);font-size:0.85rem;margin-top:0.75rem;">Plan base asignado automaticamente. No requiere pago.</p>';
+        }
+        return `
+            <div class="card" style="border-color:${actual ? 'var(--primary)' : 'var(--border)'};">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                        <h3>${escapeHtml(p.nombre)}</h3>
+                        ${actual ? '<span class="badge badge-success">Plan actual</span>' : ''}
+                    </div>
+                    <p style="color:var(--text-light);font-size:0.86rem;margin:0.4rem 0 0.3rem 0;">${escapeHtml(p.descripcion || '')}</p>
+                    ${precioHtml}
+                    <ul style="list-style:none;padding:0;margin:0.6rem 0 0 0;display:grid;gap:0.35rem;font-size:0.86rem;">
+                        ${beneficios.map(b => '<li style="display:flex;gap:0.4rem;align-items:flex-start;"><span style="color:var(--success);font-weight:700;">&#10003;</span><span>' + escapeHtml(b) + '</span></li>').join('')}
+                    </ul>
+                    ${acciones}
+                </div>
+            </div>`;
+    }).join('') || '<div class="empty-state" style="grid-column:1/-1;"><h3>No hay planes activos</h3></div>';
+}
+
+function money(v) {
+    return '$' + Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+}
+function fecha(v) {
+    if (!v) return '-';
+    const d = new Date(String(v).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(v);
+    return d.toLocaleDateString('es-CO');
+}
+function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensajePagina');
+    el.className = 'alert ' + (tipo === 'error' ? 'alert-danger' : 'alert-success');
+    el.textContent = texto;
+    el.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function estadoBadge(estado) {
+    const e = String(estado || '');
+    const clase = (e === 'PAGADO' || e === 'APROBADO' || e === 'VERIFICADO' || e === 'ACTIVA' || e === 'DISPONIBLE')
+        ? 'badge-success'
+        : (e === 'RECHAZADO' || e === 'ANULADO' || e === 'VENCIDA' || e === 'CANCELADA' ? 'badge-danger' : 'badge-warning');
+    return '<span class="badge ' + clase + '">' + escapeHtml(e || '-') + '</span>';
+}
+
+async function cargarPanel() {
+    try {
+        const data = await API.panelDocente();
+        if (!data || data.error) {
+            mostrarMensaje((data && data.error) || 'No se pudo cargar el panel financiero', 'error');
+            return;
+        }
+        datosPanel = data;
+        renderizarPanel();
+    } catch (e) {
+        mostrarMensaje('Error de conexion al cargar el panel financiero', 'error');
+    }
+}
+
+function renderizarPanel() {
+    const d = datosPanel;
+    const plan = d.planActual || { nombre: 'Free', codigo: 'FREE' };
+    document.getElementById('resumenPlan').textContent = plan.nombre || 'Free';
+    document.getElementById('resumenDisponible').textContent = money(d.saldos && d.saldos.disponible);
+    document.getElementById('resumenPendiente').textContent = money(d.saldos && d.saldos.pendiente);
+    const enLiq = Number((d.saldos && d.saldos.enLiquidacion) || 0);
+    document.getElementById('resumenLiquidacion').textContent = money(enLiq);
+
+    // Planes
+    renderizarPlanes(d);
+
+    // Codigo directo
+    const codigo = (d.perfil && d.perfil.codigoDirecto) || '-';
+    document.getElementById('codigoDirecto').value = codigo;
+
+    // Calendario
+    const perfil = d.perfil || {};
+    document.getElementById('calendarioContainer').innerHTML = `
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Fecha ancla</span><br><strong>${escapeHtml(fecha(perfil.fechaAncla))}</strong></div>
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Ultimo corte</span><br><strong>${escapeHtml(fecha(perfil.ultimoCorte))}</strong></div>
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Proximo corte</span><br><strong>${escapeHtml(fecha(perfil.proximoCorte))}</strong></div>
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Dias de reserva</span><br><strong>${Number(perfil.diasReserva || 7)} dias</strong></div>
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Pago minimo</span><br><strong>${money(perfil.minimoPago || 50000)}</strong></div>
+        <div><span style="color:var(--text-light);font-size:0.82rem;">Total pagado</span><br><strong>${money(d.saldos && d.saldos.pagado)}</strong></div>
+    `;
+
+    // Metodos
+    const metodos = Array.isArray(d.metodos) ? d.metodos : [];
+    document.getElementById('tablaMetodos').innerHTML = metodos.length
+        ? metodos.map(m => `
+            <tr>
+                <td>${escapeHtml(m.tipo)}</td>
+                <td>${escapeHtml(m.resumen)}</td>
+                <td>${estadoBadge(m.estado)}${m.motivoRechazo ? '<br><small style="color:var(--danger);">' + escapeHtml(m.motivoRechazo) + '</small>' : ''}</td>
+                <td>${m.predeterminado ? '<span class="badge badge-primary">Si</span>' : '<span class="badge">No</span>'}</td>
+                <td>
+                    ${!m.predeterminado ? `<button type="button" class="btn btn-outline btn-sm" onclick="predeterminarMetodo(${Number(m.id)})">Predeterminar</button>` : ''}
+                    <button type="button" class="btn btn-danger btn-sm" onclick="eliminarMetodo(${Number(m.id)})">Eliminar</button>
+                </td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" style="text-align:center;color:var(--text-light);">Aun no has registrado metodos de cobro.</td></tr>';
+
+    // Suscripciones
+    const subs = Array.isArray(d.suscripciones) ? d.suscripciones : [];
+    document.getElementById('tablaSuscripciones').innerHTML = subs.length
+        ? subs.map(s => `
+            <tr>
+                <td>${escapeHtml(s.planNombre || s.planCodigo || '-')}</td>
+                <td>${escapeHtml(s.periodo || '-')}</td>
+                <td>${escapeHtml(fecha(s.fechaInicio))}</td>
+                <td>${escapeHtml(fecha(s.fechaFin))}</td>
+                <td>${estadoBadge(s.estado)}</td>
+                <td>${s.recordatorioEnviado ? '<span class="badge badge-warning">Enviado</span>' : '<span class="badge">No</span>'}</td>
+                <td>${(s.estado === 'ACTIVA' || s.estado === 'PENDIENTE') ? `<button type="button" class="btn btn-outline btn-sm" onclick="cancelarSuscripcion(${Number(s.id)})">Cancelar</button>` : '-'}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="7" style="text-align:center;color:var(--text-light);">Sin suscripciones registradas.</td></tr>';
+
+    // Movimientos
+    const movs = Array.isArray(d.movimientos) ? d.movimientos : [];
+    document.getElementById('tablaMovimientos').innerHTML = movs.length
+        ? movs.map(m => `
+            <tr>
+                <td>${escapeHtml(fecha(m.fechaCreacion))}</td>
+                <td>${escapeHtml(m.tipo || '-')}</td>
+                <td>${escapeHtml(m.descripcion || '-')}</td>
+                <td><strong>${money(m.monto)}</strong></td>
+                <td>${estadoBadge(m.estado)}</td>
+                <td>${escapeHtml(fecha(m.fechaDisponible))}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="6" style="text-align:center;color:var(--text-light);">Aun no tienes movimientos.</td></tr>';
+
+    // Liquidaciones
+    const liqs = Array.isArray(d.liquidaciones) ? d.liquidaciones : [];
+    document.getElementById('tablaLiquidaciones').innerHTML = liqs.length
+        ? liqs.map(l => `
+            <tr>
+                <td>${escapeHtml(fecha(l.fechaCorte))}</td>
+                <td>${escapeHtml(fecha(l.periodoInicio))} - ${escapeHtml(fecha(l.periodoFin))}</td>
+                <td>${money(l.montoBruto)}</td>
+                <td>${money(l.montoComisiones)}</td>
+                <td>${money(l.retenciones)}</td>
+                <td><strong>${money(l.montoNeto)}</strong></td>
+                <td>${estadoBadge(l.estado)}</td>
+                <td>${escapeHtml(l.metodoResumen || 'Sin metodo verificado')}</td>
+                <td>${l.fechaPago ? escapeHtml(fecha(l.fechaPago)) + (l.referenciaPago ? '<br><small>' + escapeHtml(l.referenciaPago) + '</small>' : '') : '-'}</td>
+            </tr>`).join('')
+        : '<tr><td colspan="9" style="text-align:center;color:var(--text-light);">Aun no tienes liquidaciones.</td></tr>';
+    const pt = d.pagosTerceros || {};
+    document.getElementById('notaPagosTerceros').textContent = pt.mensaje || 'Los pagos a docentes se registran manualmente con doble control.';
+}
+
+function copiarCodigo() {
+    const input = document.getElementById('codigoDirecto');
+    if (!input || !input.value || input.value === '-') return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(() => mostrarMensaje('Codigo copiado', 'ok')).catch(() => {});
+    } else {
+        input.select();
+        try { document.execCommand('copy'); } catch (e) {}
+    }
+}
+
+function actualizarCamposMetodo() {
+    const tipo = document.getElementById('metodoTipo').value;
+    const esBanco = tipo === 'CUENTA_BANCARIA';
+    document.querySelectorAll('.campo-banco').forEach(el => { el.style.display = esBanco ? 'block' : 'none'; });
+    const label = document.getElementById('labelNumeroMetodo');
+    const num = document.getElementById('metodoNumero');
+    if (tipo === 'NEQUI') {
+        label.textContent = 'Numero de celular Nequi';
+        num.placeholder = '10 digitos';
+    } else if (tipo === 'BRE_B') {
+        label.textContent = 'Llave Bre-B';
+        num.placeholder = 'Ej: @miusuario o 3001234567';
+    } else {
+        label.textContent = 'Numero de cuenta';
+        num.placeholder = 'Solo digitos';
+    }
+}
+
+async function enviarMetodo(ev) {
+    ev.preventDefault();
+    const tipo = document.getElementById('metodoTipo').value;
+    const data = {
+        tipo,
+        banco: document.getElementById('metodoBanco').value.trim(),
+        tipoCuenta: document.getElementById('metodoTipoCuenta').value,
+        numero: document.getElementById('metodoNumero').value.trim(),
+        titular: document.getElementById('metodoTitular').value.trim(),
+        tipoDocumento: document.getElementById('metodoTipoDocumento').value.trim(),
+        documento: document.getElementById('metodoDocumento').value.trim(),
+        predeterminado: document.getElementById('metodoPredeterminado').checked ? '1' : '0'
+    };
+    if (!data.numero || !data.titular) {
+        mostrarMensaje('Numero/llave y titular son obligatorios', 'error');
+        return;
+    }
+    const res = await API.crearMetodoCobro(data);
+    if (!res || res.error) {
+        mostrarMensaje((res && res.error) || 'No se pudo registrar el metodo', 'error');
+        return;
+    }
+    document.getElementById('formMetodo').reset();
+    actualizarCamposMetodo();
+    mostrarMensaje(res.mensaje || 'Metodo registrado. Queda pendiente de verificacion.', 'ok');
+    await cargarPanel();
+}
+
+async function predeterminarMetodo(id) {
+    const res = await API.predeterminarMetodoCobro(id);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo actualizar', 'error'); return; }
+    await cargarPanel();
+}
+
+async function eliminarMetodo(id) {
+    if (!confirm('Eliminar este metodo de cobro?')) return;
+    const res = await API.eliminarMetodoCobro(id);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo eliminar', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Metodo eliminado', 'ok');
+    await cargarPanel();
+}
+
+async function cancelarSuscripcion(id) {
+    if (!confirm('Cancelar esta suscripcion del plan de creador?')) return;
+    const res = await API.cancelarSuscripcion(id);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo cancelar', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Suscripcion cancelada', 'ok');
+    await cargarPanel();
+}
+
+async function suscribirPro(periodo) {
+    if (typeof WompiHelper === 'undefined') {
+        mostrarMensaje('No se pudo cargar el widget de Wompi', 'error');
+        return;
+    }
+    try {
+        const res = await API.iniciarSuscripcion('PRO', periodo);
+        if (!res || res.error) {
+            mostrarMensaje((res && res.error) || 'No se pudo iniciar la suscripcion', 'error');
+            return;
+        }
+        try {
+            localStorage.setItem('wompi_pendiente', JSON.stringify({
+                tipo: 'SUSCRIPCION_PRO',
+                usuarioId: usuario.id,
+                idSuscripcion: res.idSuscripcion,
+                idPago: res.idPago,
+                referencia: res.referencia,
+                planNombre: res.planNombre,
+                monto: res.monto,
+                periodo: res.periodo,
+                ts: Date.now()
+            }));
+        } catch (e) {}
+        WompiHelper.abrirCheckout({
+            amountInCents: res.montoCentavos,
+            referencia: res.referencia,
+            firma: res.firma,
+            publicKey: res.publicKey,
+            currency: res.moneda || 'COP',
+            redirectUrl: window.location.origin + '/MiCurosSof/pago-exitoso.html',
+            usuario: usuario ? { email: usuario.email, nombre: usuario.nombre } : null,
+            onSuccess: function (tx) {
+                const env = (res.entorno === 'PRODUCCION') ? 'prod' : 'test';
+                window.location.href = '../pago-exitoso.html?id=' + encodeURIComponent(tx.id) + '&env=' + env;
+            },
+            onError: function (result) {
+                const msg = (result && result.transaction) ? result.transaction.status_message : 'Pago cancelado o fallido';
+                mostrarMensaje('Pago no completado: ' + msg, 'error');
+            }
+        });
+    } catch (e) {
+        mostrarMensaje(e && e.message ? e.message : 'No se pudo iniciar el pago con Wompi', 'error');
+    }
+}
+
+actualizarTogglePeriodo();
+actualizarCamposMetodo();
+cargarPanel();
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

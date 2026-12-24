@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Realizar Evaluacion - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .pregunta-card { margin-bottom: 1.5rem; }
+        .opcion-btn { display: block; width: 100%; text-align: left; padding: 0.75rem 1rem; margin: 0.5rem 0; border: 2px solid var(--border); border-radius: 8px; background: var(--bg); cursor: pointer; transition: all 0.2s; }
+        .opcion-btn:hover { border-color: var(--primary); background: var(--bg-secondary); }
+        .opcion-btn.selected { border-color: var(--primary); background: var(--primary-light); }
+        .resultado-box { padding: 2rem; text-align: center; border-radius: 8px; margin-top: 1rem; }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="../cursos/inscripciones.html">Mis Cursos</a>
+        <a href="resultados.html">Mis Resultados</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">ESTUDIANTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:800px;">
+    <div id="evaluacionContainer">
+        <div class="empty-state">
+            <div class="icon"><i data-lucide="clipboard-list"></i></div>
+            <h3>Cargando evaluacion...</h3>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth();
+if (!usuario) { window.location.href = '/MiCurosSof/login.html'; }
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+const params = new URLSearchParams(window.location.search);
+const evalId = params.get('id');
+const idTema = params.get('idTema');
+const idInscripcion = params.get('idInscripcion');
+const totalTemas = params.get('totalTemas');
+let evaluacionActual = null;
+let preguntas = [];
+let respuestas = {};
+
+if (evalId) cargarEvaluacion();
+
+async function cargarEvaluacion() {
+    const container = document.getElementById('evaluacionContainer');
+    try {
+        evaluacionActual = await API.buscarEvaluacion(evalId);
+        if (!evaluacionActual || evaluacionActual.error) {
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="x-circle"></i></div><h3>Evaluacion no encontrada</h3><a href="../cursos/lista.html" class="btn btn-primary" style="margin-top:1rem;">Volver a Cursos</a></div>';
+            return;
+        }
+
+        if ((evaluacionActual.tipo || '').toUpperCase() === 'ORAL') {
+            window.location.href = '../estudiante/evaluacion-oral.html?id=' + evalId
+                + '&idTema=' + (idTema || '')
+                + '&idInscripcion=' + (idInscripcion || '')
+                + '&totalTemas=' + (totalTemas || '');
+            return;
+        }
+
+        preguntas = await API.listarPreguntas(evalId, false);
+        if (!Array.isArray(preguntas)) preguntas = [];
+
+        container.innerHTML = `
+            <button type="button" class="btn-volver" onclick="volverAtras('../cursos/lista.html')"><i data-lucide="arrow-left"></i> Volver</button>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                        <h1 style="margin:0;">Evaluacion #${evalId}</h1>
+                        <span class="badge badge-primary">${escapeHtml(evaluacionActual.tipo || 'ESCRITA')}</span>
+                    </div>
+                    <p style="color:var(--text-light);margin-bottom:1.5rem;">${escapeHtml(evaluacionActual.instrucciones || 'Responde las siguientes preguntas.')}</p>
+                    <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:1rem;"><strong>${preguntas.length}</strong> pregunta(s) - Selecciona una respuesta por pregunta</p>
+                </div>
+            </div>
+
+            <div id="preguntasForm"></div>
+
+            <div id="resultadoContainer" style="display:none;"></div>
+
+            <div style="margin-top:1.5rem;display:flex;gap:1rem;" id="accionesForm">
+                <button class="btn btn-primary btn-lg" onclick="enviarRespuestas()">Enviar Respuestas</button>
+                <a href="#" onclick="event.preventDefault(); volverAtras('../cursos/lista.html')" class="btn btn-outline btn-lg">Cancelar</a>
+            </div>
+        `;
+
+        if (preguntas.length === 0) {
+            document.getElementById('preguntasForm').innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="clipboard-list"></i></div><h3>No hay preguntas disponibles</h3><p style="color:var(--text-light);">El docente aun no ha creado preguntas para esta evaluacion.</p></div>';
+            document.getElementById('accionesForm').style.display = 'none';
+            return;
+        }
+
+        let html = '';
+        preguntas.forEach((p, i) => {
+            let opciones = [];
+            if (Array.isArray(p.opciones)) {
+                opciones = p.opciones;
+            } else if (typeof p.opciones === 'string') {
+                try { opciones = JSON.parse(p.opciones); } catch(e) { opciones = []; }
+            }
+
+            html += `
+                <div class="card pregunta-card" id="pregunta-${p.id}">
+                    <div class="card-body">
+                        <h3 style="margin-bottom:1rem;font-size:1.1rem;">Pregunta ${i + 1}</h3>
+                        <p style="font-size:1rem;margin-bottom:1rem;">${escapeHtml(p.enunciado)}</p>
+                        <div id="opciones-${p.id}">
+                            ${opciones.map((op, j) => `
+                                <button class="opcion-btn" data-pid="${p.id}" data-respuesta="${escapeHtml(op)}">
+                                    ${String.fromCharCode(65 + j)}) ${escapeHtml(op)}
+                                </button>
+                            `).join('')}
+                            ${opciones.length === 0 ? '<input type="text" class="form-control" placeholder="Escribe tu respuesta..." oninput="seleccionarTexto(' + p.id + ', this.value)">' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        document.getElementById('preguntasForm').innerHTML = html;
+
+        document.querySelectorAll('.opcion-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                seleccionar(parseInt(this.dataset.pid), this.dataset.respuesta, this);
+            });
+        });
+    } catch (e) {
+        container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar la evaluacion</h3></div>';
+    }
+}
+
+function seleccionar(preguntaId, respuesta, btn) {
+    respuestas[preguntaId] = respuesta;
+    const buttons = btn.parentElement.querySelectorAll('.opcion-btn');
+    buttons.forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+}
+
+function seleccionarTexto(preguntaId, texto) {
+    respuestas[preguntaId] = texto;
+}
+
+async function enviarRespuestas() {
+    if (Object.keys(respuestas).length < preguntas.length) {
+        alert('Debes responder todas las preguntas antes de enviar.');
+        return;
+    }
+
+    try {
+        // El servidor califica y registra el resultado: la nota nunca viaja desde el cliente.
+        const data = {
+            evaluacionId: evalId,
+            inscripcionId: idInscripcion
+        };
+        preguntas.forEach(p => { data['resp_' + p.id] = respuestas[p.id] || ''; });
+
+        const res = await API.registrarResultado(data);
+        if (res.error) {
+            alert(res.error);
+            return;
+        }
+
+        const nota = res.nota || 0;
+        const aprobado = res.estado === 'APROBADO';
+        const correctas = res.correctas || 0;
+        const total = res.total || preguntas.length;
+        const retroText = `Respuestas correctas: ${correctas}/${total}`;
+
+        if (aprobado && idTema && idInscripcion) {
+            try {
+                await API.completarTema(idInscripcion, idTema, totalTemas);
+                const clave = 'temasCompletados_' + idInscripcion;
+                let arr = JSON.parse(localStorage.getItem(clave) || '[]');
+                if (!arr.includes(String(idTema))) {
+                    arr.push(String(idTema));
+                    localStorage.setItem(clave, JSON.stringify(arr));
+                }
+            } catch (e) {}
+        }
+
+        document.getElementById('preguntasForm').style.display = 'none';
+        document.getElementById('accionesForm').style.display = 'none';
+        const container = document.getElementById('resultadoContainer');
+        container.style.display = 'block';
+        container.innerHTML = `
+            <div class="card">
+                <div class="card-body">
+                    <div class="resultado-box" style="background:${aprobado ? 'var(--success-light)' : 'var(--danger-light)'};">
+                        <div style="font-size:4rem;margin-bottom:1rem;">${aprobado ? '<i data-lucide="trophy"></i>' : '<i data-lucide="dumbbell"></i>'}</div>
+                        <h2 style="margin-bottom:0.5rem;">${aprobado ? 'Aprobado!' : 'Sigue intentando'}</h2>
+                        <div style="font-size:3rem;font-weight:bold;color:${aprobado ? 'var(--success)' : 'var(--danger)'};">${nota}%</div>
+                        <p style="color:var(--text-light);margin-top:0.5rem;">${retroText}</p>
+                        ${aprobado && idTema ? '<p style="color:var(--success);font-weight:bold;margin-top:0.5rem;">Tema completado automaticamente</p>' : ''}
+                    </div>
+                    <div style="margin-top:1.5rem;display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+                        <a href="revision.html?resultadoId=${res.id}" class="btn btn-primary">Ver mi evaluacion</a>
+                        ${idInscripcion ? `<a href="../cursos/inscripciones.html" class="btn btn-outline">Ver Mis Cursos</a>` : `<a href="../cursos/lista.html" class="btn btn-outline">Volver a Cursos</a>`}
+                        <a href="resultados.html" class="btn btn-outline">Ver Todos los Resultados</a>
+                    </div>
+                </div>
+            </div>
+        `;
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

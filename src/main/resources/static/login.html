@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Iniciar Sesion - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<div class="auth-container">
+    <div class="auth-card">
+        <div style="text-align:center;margin-bottom:1.5rem;">
+            <a href="index.html" class="auth-brand" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="199" height="40"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="199" height="40"></span></a>
+        </div>
+        <h2>Bienvenido de nuevo</h2>
+        <p class="subtitle">Ingresa tus credenciales para acceder</p>
+
+        <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="email">Correo Electronico</label>
+                <input type="email" id="email" name="email" autocomplete="email" class="form-control" placeholder="tu@email.com" required>
+            </div>
+            <div class="form-group">
+                <label for="contrasena">Contrasena</label>
+                <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" class="form-control" placeholder="Tu contrasena" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Iniciar Sesion</button>
+        </form>
+
+        <div style="text-align:right;margin-top:0.75rem;">
+            <a href="recuperar-contrasena.html" style="font-size:0.9rem;">¿Olvidaste tu contrasena?</a>
+        </div>
+
+        <div class="auth-footer">
+            No tienes cuenta? <a href="registro.html">Registrate aqui</a>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+redirectIfLoggedIn();
+
+// Si la cookie sigue vigente pero localStorage fue limpiado, recupera la
+// sesion sin pedir de nuevo las credenciales.
+(async function restaurarSesion() {
+    if (getUsuario()) return;
+    try {
+        const u = await API.sesionActual();
+        if (u && u.id && u.rol) {
+            setUsuario({ id: u.id, rol: u.rol, roles: u.roles, email: u.email, nombre: u.nombre });
+            window.location.replace('dashboard.html');
+        }
+    } catch (e) { }
+})();
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value;
+    const contrasena = document.getElementById('contrasena').value;
+    const errorDiv = document.getElementById('error-msg');
+
+    try {
+        const data = await API.login(email, contrasena);
+        if (data.id && data.rol) {
+            setUsuario({ id: data.id, rol: data.rol, roles: data.roles, email: data.email, nombre: data.nombre });
+            window.location.replace('dashboard.html');
+        } else {
+            errorDiv.textContent = data.error || 'Credenciales incorrectas';
+            errorDiv.style.display = 'block';
+        }
+    } catch (err) {
+        errorDiv.textContent = 'Error de conexion con el servidor';
+        errorDiv.style.display = 'block';
+    }
+});
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

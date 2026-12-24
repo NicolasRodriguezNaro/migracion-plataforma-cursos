@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Roles y Permisos - Admin - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="cursos.html">Cursos</a>
+        <a href="planes.html">Planes estudiantes</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="suscripciones.html">Suscripciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge">ADMIN</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-title">Administracion</div>
+        <a href="usuarios.html" class="sidebar-link"><span class="icon"><i data-lucide="users"></i></span> Usuarios</a>
+        <a href="roles.html" class="sidebar-link active"><span class="icon"><i data-lucide="shield-check"></i></span> Roles y Permisos</a>
+        <a href="cursos.html" class="sidebar-link"><span class="icon"><i data-lucide="file-text"></i></span> Cursos Pendientes</a>
+        <a href="planes.html" class="sidebar-link"><span class="icon"><i data-lucide="wallet"></i></span> Planes estudiantes</a>
+        <a href="../finanzas/liquidaciones.html" class="sidebar-link"><span class="icon"><i data-lucide="landmark"></i></span> Liquidaciones</a>
+        <a href="reportes.html" class="sidebar-link"><span class="icon"><i data-lucide="trending-up"></i></span> Reportes</a>
+        <a href="suscripciones.html" class="sidebar-link"><span class="icon"><i data-lucide="credit-card"></i></span> Suscripciones</a>
+        <a href="configuracion.html" class="sidebar-link"><span class="icon"><i data-lucide="settings"></i></span> Configuracion</a>
+        <a href="perfil.html" class="sidebar-link"><span class="icon"><i data-lucide="user"></i></span> Mi Perfil</a>
+    </aside>
+
+    <main class="main-content">
+        <button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+        <h1 style="margin-bottom:0.35rem;">Roles y Permisos (RBAC)</h1>
+        <p style="color:var(--text-light);margin-bottom:1.25rem;">Asigna o revoca roles por usuario. El ambito CURSO se usa para colaboradores academicos sobre un curso especifico.</p>
+
+        <div id="mensajePagina" class="alert" style="display:none;margin-bottom:1.25rem;"></div>
+
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-bottom:0.75rem;">Catalogo de roles</h2>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>Codigo</th><th>Nombre</th><th>Descripcion</th></tr></thead>
+                        <tbody id="tablaCatalogo"><tr><td colspan="3" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-2" style="margin-bottom:1.5rem;align-items:start;">
+            <div class="card">
+                <div class="card-body">
+                    <h2 style="margin-bottom:0.75rem;">Asignar rol</h2>
+                    <form id="formAsignar" onsubmit="asignar(event)">
+                        <div class="form-group">
+                            <label for="asignarUsuario">Usuario</label>
+                            <select id="asignarUsuario" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="asignarRol">Rol</label>
+                            <select id="asignarRol" class="form-control" onchange="actualizarCursoAsignar()" required></select>
+                        </div>
+                        <div class="form-group" id="wrapCursoAsignar" style="display:none;">
+                            <label for="asignarCurso">Curso (ambito del colaborador)</label>
+                            <select id="asignarCurso" class="form-control"></select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Asignar rol</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <h2 style="margin-bottom:0.75rem;">Crear usuario interno</h2>
+                    <form id="formCrearInterno" onsubmit="crearInterno(event)">
+                        <div class="form-group">
+                            <label for="ciNombre">Nombre</label>
+                            <input type="text" id="ciNombre" class="form-control" maxlength="100" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ciEmail">Correo electronico</label>
+                            <input type="email" id="ciEmail" class="form-control" maxlength="150" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ciContrasena">Contrasena</label>
+                            <input type="password" id="ciContrasena" class="form-control" autocomplete="new-password" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ciRol">Rol interno</label>
+                            <select id="ciRol" class="form-control" onchange="actualizarCursoInterno()" required>
+                                <option value="EDITOR">Editor (revisa cursos)</option>
+                                <option value="OPERADOR_FINANCIERO">Operador financiero</option>
+                                <option value="APROBADOR_FINANCIERO">Aprobador financiero</option>
+                                <option value="COLABORADOR_ACADEMICO">Colaborador academico</option>
+                                <option value="SOPORTE">Soporte</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="wrapCursoInterno" style="display:none;">
+                            <label for="ciCurso">Curso del colaborador</label>
+                            <select id="ciCurso" class="form-control"></select>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Crear usuario interno</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <h2 style="margin-bottom:0.75rem;">Usuarios y roles activos</h2>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>ID</th><th>Usuario</th><th>Rol base</th><th>Roles asignados</th></tr></thead>
+                        <tbody id="tablaUsuariosRoles"><tr><td colspan="4" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+requireAuth('ADMINISTRADOR');
+
+let catalogoRoles = [];
+let usuariosRoles = [];
+let cursosRoles = [];
+
+function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensajePagina');
+    el.className = 'alert ' + (tipo === 'error' ? 'alert-danger' : 'alert-success');
+    el.textContent = texto;
+    el.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function cargarTodo() {
+    try {
+        const [roles, usuarios, cursos] = await Promise.all([
+            API.listarRoles(), API.listarRolesUsuarios(), API.listarCursosRoles()
+        ]);
+        catalogoRoles = Array.isArray(roles) ? roles : [];
+        usuariosRoles = Array.isArray(usuarios) ? usuarios : [];
+        cursosRoles = Array.isArray(cursos) ? cursos : [];
+        renderizar();
+    } catch (e) {
+        mostrarMensaje('Error de conexion al cargar roles', 'error');
+    }
+}
+
+function renderizar() {
+    document.getElementById('tablaCatalogo').innerHTML = catalogoRoles.map(r => `
+        <tr>
+            <td><code>${escapeHtml(r.codigo)}</code></td>
+            <td>${escapeHtml(r.nombre)}</td>
+            <td>${escapeHtml(r.descripcion || '')}</td>
+        </tr>`).join('');
+
+    const selUsuario = document.getElementById('asignarUsuario');
+    selUsuario.innerHTML = usuariosRoles.map(u => `<option value="${Number(u.id)}">${escapeHtml(u.nombre)} (${escapeHtml(u.email)})</option>`).join('');
+    const selRol = document.getElementById('asignarRol');
+    selRol.innerHTML = catalogoRoles.map(r => `<option value="${escapeHtml(r.codigo)}">${escapeHtml(r.nombre)}</option>`).join('');
+    const opcionesCursos = cursosRoles.map(c => `<option value="${Number(c.id)}">#${Number(c.id)} - ${escapeHtml(c.titulo || '')}</option>`).join('');
+    document.getElementById('asignarCurso').innerHTML = opcionesCursos;
+    document.getElementById('ciCurso').innerHTML = opcionesCursos;
+    actualizarCursoAsignar();
+    actualizarCursoInterno();
+
+    document.getElementById('tablaUsuariosRoles').innerHTML = usuariosRoles.map(u => {
+        const rolesHtml = (u.roles || []).map(r => {
+            const ambito = r.ambito === 'CURSO' ? ' &middot; curso #' + Number(r.idAmbito) : '';
+            return `<span class="badge badge-primary" style="display:inline-flex;align-items:center;gap:0.35rem;margin:0.15rem;">
+                ${escapeHtml(r.nombre || r.codigo)}${ambito}
+                <button type="button" title="Revocar rol" onclick="revocar(${Number(r.idUsuarioRol)})" style="background:none;border:none;color:inherit;cursor:pointer;font-weight:700;padding:0;">&times;</button>
+            </span>`;
+        }).join(' ') || '<span style="color:var(--text-light);">Sin roles activos</span>';
+        return `
+            <tr>
+                <td>${Number(u.id)}</td>
+                <td><strong>${escapeHtml(u.nombre || '')}</strong><br><small style="color:var(--text-light);">${escapeHtml(u.email || '')}</small></td>
+                <td><code>${escapeHtml(u.rolPrincipal || '')}</code></td>
+                <td>${rolesHtml}</td>
+            </tr>`;
+    }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Sin usuarios.</td></tr>';
+}
+
+function actualizarCursoAsignar() {
+    const esColab = document.getElementById('asignarRol').value === 'COLABORADOR_ACADEMICO';
+    document.getElementById('wrapCursoAsignar').style.display = esColab ? 'block' : 'none';
+}
+function actualizarCursoInterno() {
+    const esColab = document.getElementById('ciRol').value === 'COLABORADOR_ACADEMICO';
+    document.getElementById('wrapCursoInterno').style.display = esColab ? 'block' : 'none';
+}
+
+async function asignar(ev) {
+    ev.preventDefault();
+    const codigoRol = document.getElementById('asignarRol').value;
+    const data = {
+        idUsuario: document.getElementById('asignarUsuario').value,
+        codigoRol
+    };
+    if (codigoRol === 'COLABORADOR_ACADEMICO') {
+        data.idCurso = document.getElementById('asignarCurso').value;
+    }
+    const res = await API.asignarRol(data);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo asignar el rol', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Rol asignado', 'ok');
+    await cargarTodo();
+}
+
+async function revocar(idUsuarioRol) {
+    if (!confirm('Revocar este rol del usuario?')) return;
+    const res = await API.revocarRol(idUsuarioRol);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo revocar el rol', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Rol revocado', 'ok');
+    await cargarTodo();
+}
+
+async function crearInterno(ev) {
+    ev.preventDefault();
+    const rol = document.getElementById('ciRol').value;
+    const data = {
+        nombre: document.getElementById('ciNombre').value.trim(),
+        email: document.getElementById('ciEmail').value.trim(),
+        contrasena: document.getElementById('ciContrasena').value,
+        rol
+    };
+    if (rol === 'COLABORADOR_ACADEMICO') {
+        data.idCurso = document.getElementById('ciCurso').value;
+    }
+    const res = await API.crearUsuarioInterno(data);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo crear el usuario interno', 'error'); return; }
+    document.getElementById('formCrearInterno').reset();
+    actualizarCursoInterno();
+    mostrarMensaje(res.mensaje || 'Usuario interno creado', 'ok');
+    await cargarTodo();
+}
+
+cargarTodo();
+</script>
+
+<script src="../js/vendor/lucide.min.js"></script>
+<script src="../js/ui.js"></script>
+</body>
+</html>

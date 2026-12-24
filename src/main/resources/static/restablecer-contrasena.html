@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Nueva Contrasena - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<div class="auth-container">
+    <div class="auth-card">
+        <div style="text-align:center;margin-bottom:1.5rem;">
+            <a href="index.html" class="auth-brand" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="199" height="40"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="199" height="40"></span></a>
+        </div>
+        <h2>Nueva contrasena</h2>
+        <p class="subtitle">Escribe y confirma tu nueva contrasena.</p>
+
+        <div id="msg" class="alert" style="display:none;"></div>
+
+        <form id="cambioForm">
+            <div class="form-group">
+                <label for="nuevaContrasena">Nueva Contrasena</label>
+                <input type="password" id="nuevaContrasena" class="form-control" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimo 8 caracteres" required>
+            </div>
+            <div class="form-group">
+                <label for="confirmarContrasena">Repetir Nueva Contrasena</label>
+                <input type="password" id="confirmarContrasena" class="form-control" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Escribe la misma contrasena" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnCambiar">Cambiar Contrasena</button>
+        </form>
+
+        <div class="auth-footer" style="margin-top:1.5rem;">
+            <a href="recuperar-contrasena.html">Solicitar un codigo nuevo</a>
+            <span style="color:var(--text-light);"> &middot; </span>
+            <a href="login.html">Iniciar sesion</a>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+const ticket = sessionStorage.getItem('micursosResetTicket') || '';
+const form = document.getElementById('cambioForm');
+
+function mostrar(texto, tipo) {
+    const m = document.getElementById('msg');
+    m.style.display = 'block';
+    m.className = 'alert ' + (tipo === 'success' ? 'alert-success' : 'alert-danger');
+    m.textContent = texto;
+}
+
+if (!ticket) {
+    form.style.display = 'none';
+    mostrar('No hay una solicitud de recuperacion activa. Solicita un codigo nuevo.', 'error');
+}
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nueva = document.getElementById('nuevaContrasena').value;
+    const confirmacion = document.getElementById('confirmarContrasena').value;
+
+    if (!nueva || nueva.length < 8) {
+        marcarInvalido(document.getElementById('nuevaContrasena'));
+        mostrar('La contrasena debe tener al menos 8 caracteres.', 'error');
+        return;
+    }
+    if (nueva !== confirmacion) {
+        marcarInvalido(document.getElementById('confirmarContrasena'));
+        mostrar('Las contrasenas no coinciden.', 'error');
+        return;
+    }
+
+    const boton = document.getElementById('btnCambiar');
+    boton.disabled = true;
+    boton.textContent = 'Guardando...';
+    try {
+        const params = new URLSearchParams({
+            accion: 'restablecer',
+            ticket,
+            nuevaContrasena: nueva,
+            confirmarContrasena: confirmacion
+        });
+        const res = await fetch(API_BASE + '/recuperacion', {
+            method: 'POST',
+            body: params,
+            credentials: 'same-origin'
+        });
+        const data = await res.json();
+        if (data.mensaje) {
+            sessionStorage.removeItem('micursosResetTicket');
+            form.style.display = 'none';
+            mostrar(data.mensaje, 'success');
+            setTimeout(() => { window.location.href = 'login.html'; }, 2200);
+        } else {
+            mostrar(data.error || 'No se pudo cambiar la contrasena.', 'error');
+        }
+    } catch (err) {
+        mostrar('Error de conexion. Intenta de nuevo.', 'error');
+    } finally {
+        boton.disabled = false;
+        boton.textContent = 'Cambiar Contrasena';
+    }
+});
+</script>
+
+<script src="js/vendor/lucide.min.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /MiCurosSof
+  error:
+    whitelabel:
+      enabled: false
+
+spring:
+  application:
+    name: ProyectaSaber
+  servlet:
+    multipart:
+      # Mismos limites que @MultipartConfig del CursoServlet original
+      max-file-size: 100MB
+      max-request-size: 110MB
+      file-size-threshold: 1MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+
+logging:
+  level:
+    root: INFO

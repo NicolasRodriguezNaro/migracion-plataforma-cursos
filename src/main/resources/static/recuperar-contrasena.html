@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Recuperar Contrasena - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<div class="auth-container">
+    <div class="auth-card">
+        <div style="text-align:center;margin-bottom:1.5rem;">
+            <a href="index.html" class="auth-brand" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="199" height="40"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="199" height="40"></span></a>
+        </div>
+        <h2>Recuperar contrasena</h2>
+        <p class="subtitle">Te enviaremos un codigo de verificacion a tu correo.</p>
+
+        <div id="msg" class="alert" style="display:none;"></div>
+
+        <form id="solicitudForm">
+            <div class="form-group">
+                <label for="email">Correo Electronico</label>
+                <input type="email" id="email" class="form-control" placeholder="tu@email.com" autocomplete="email" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnSolicitar">Enviar Codigo</button>
+        </form>
+
+        <form id="codigoForm" style="display:none;margin-top:1.5rem;">
+            <p style="color:var(--text-light);font-size:0.9rem;">Revisa tu correo. El codigo es valido por 15 minutos.</p>
+            <div class="form-group">
+                <label for="codigo">Codigo de verificacion</label>
+                <input type="text" id="codigo" class="form-control" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6 digitos" autocomplete="one-time-code" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnVerificar">Verificar Codigo</button>
+        </form>
+
+        <div class="auth-footer" style="margin-top:1.5rem;">
+            <a href="login.html">Volver al inicio de sesion</a>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+let emailRecuperacion = '';
+
+function mostrar(texto, tipo) {
+    const m = document.getElementById('msg');
+    m.style.display = 'block';
+    m.className = 'alert ' + (tipo === 'success' ? 'alert-success' : 'alert-danger');
+    m.textContent = texto;
+}
+
+async function pedir(accion, datos) {
+    const params = new URLSearchParams({ accion, ...datos });
+    const res = await fetch(API_BASE + '/recuperacion', {
+        method: 'POST',
+        body: params,
+        credentials: 'same-origin'
+    });
+    return res.json();
+}
+
+document.getElementById('solicitudForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim();
+    if (!email) { marcarInvalido(document.getElementById('email')); return; }
+    const boton = document.getElementById('btnSolicitar');
+    boton.disabled = true;
+    boton.textContent = 'Enviando...';
+    try {
+        const data = await pedir('solicitar', { email });
+        emailRecuperacion = email;
+        document.getElementById('solicitudForm').style.display = 'none';
+        document.getElementById('codigoForm').style.display = 'block';
+        document.getElementById('codigo').focus();
+        mostrar(data.mensaje || 'Si el correo esta registrado, recibiras un codigo.', 'success');
+    } catch (err) {
+        mostrar('Error de conexion. Intenta de nuevo.', 'error');
+    } finally {
+        boton.disabled = false;
+        boton.textContent = 'Enviar Codigo';
+    }
+});
+
+document.getElementById('codigoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const codigo = document.getElementById('codigo').value.trim();
+    if (!/^\d{6}$/.test(codigo)) {
+        marcarInvalido(document.getElementById('codigo'));
+        mostrar('Escribe el codigo de 6 digitos que recibiste.', 'error');
+        return;
+    }
+    const boton = document.getElementById('btnVerificar');
+    boton.disabled = true;
+    boton.textContent = 'Verificando...';
+    try {
+        const data = await pedir('verificarCodigo', { email: emailRecuperacion, codigo });
+        if (data.ok && data.ticket) {
+            sessionStorage.setItem('micursosResetTicket', data.ticket);
+            window.location.href = 'restablecer-contrasena.html';
+            return;
+        }
+        mostrar(data.error || 'Codigo invalido o expirado.', 'error');
+    } catch (err) {
+        mostrar('Error de conexion. Intenta de nuevo.', 'error');
+    } finally {
+        boton.disabled = false;
+        boton.textContent = 'Verificar Codigo';
+    }
+});
+</script>
+
+<script src="js/vendor/lucide.min.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Estudiantes Inscritos - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .curso-card { cursor: pointer; transition: transform 0.2s; }
+        .curso-card:hover { transform: translateY(-2px); }
+        .curso-card.selected { border: 2px solid var(--primary); }
+        .estudiante-row { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .estudiante-row:last-child { border-bottom: none; }
+        .progreso-bar { width: 100px; height: 8px; background: var(--border); border-radius: 4px; }
+        .progreso-fill { height: 100%; background: var(--primary); border-radius: 4px; }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="mis-cursos.html">Mis Cursos</a>
+        <a href="estudiantes.html" class="active">Estudiantes</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div id="vistaCursos">
+        <div style="margin-bottom:1.5rem;">
+            <h1>Estudiantes Inscritos</h1>
+            <p style="color:var(--text-light);">Selecciona un curso para ver los estudiantes inscritos</p>
+        </div>
+
+        <div class="grid grid-3" id="gridCursos">
+            <div class="empty-state" style="grid-column:1/-1;">
+                <div class="icon"><i data-lucide="book-open"></i></div>
+                <h3>Cargando cursos...</h3>
+            </div>
+        </div>
+    </div>
+
+    <div id="vistaEstudiantes" style="display:none;">
+        <div style="margin-bottom:1.5rem;">
+            <button type="button" class="btn-volver" onclick="volverACursos()"><i data-lucide="arrow-left"></i> Volver a cursos</button>
+            <h1 id="tituloCurso"></h1>
+            <p style="color:var(--text-light);" id="infoCurso"></p>
+        </div>
+
+        <div id="listaEstudiantes">
+            <div class="empty-state">
+                <div class="icon"><i data-lucide="users"></i></div>
+                <h3>Cargando estudiantes...</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth('DOCENTE');
+let cursosDelDocente = [];
+
+cargarCursos();
+
+async function cargarCursos() {
+    try {
+        const cursos = await API.buscarCursosDocente(usuario.id);
+        cursosDelDocente = Array.isArray(cursos) ? cursos : [];
+        const container = document.getElementById('gridCursos');
+
+        if (cursosDelDocente.length === 0) {
+            container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="book-open"></i></div><h3>No has creado cursos aun</h3><a href="crear.html" class="btn btn-primary" style="margin-top:1rem;">Crear Curso</a></div>';
+            return;
+        }
+
+        let html = '';
+        for (const c of cursosDelDocente) {
+            let numInscritos = 0;
+            try {
+                const ins = await API.listarInscripcionesPorCurso(c.idCursoVersion);
+                if (Array.isArray(ins)) numInscritos = ins.length;
+            } catch(e) {}
+
+            html += `
+                <div class="card curso-card" data-version-id="${c.idCursoVersion}" data-titulo="${escapeHtml(c.titulo)}" onclick="seleccionarCurso(this)">
+                    <div class="card-body" style="padding:1.5rem;">
+                        <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.5rem;">
+                            <h3 style="margin:0;">${escapeHtml(c.titulo)}</h3>
+                            <span class="badge ${c.estado === 'APROBADO' ? 'badge-success' : 'badge-warning'}">${c.estado}</span>
+                        </div>
+                        <p style="color:var(--text-light);font-size:0.85rem;margin:0.5rem 0;">${c.descripcion ? escapeHtml(c.descripcion.substring(0, 60)) + '...' : 'Sin descripcion'}</p>
+                        <div style="display:flex;align-items:center;gap:0.5rem;margin-top:1rem;">
+                            <span class="stat-icon blue" style="font-size:1.2rem;"><i data-lucide="users"></i></span>
+                            <strong style="font-size:1.2rem;">${numInscritos}</strong>
+                            <span style="color:var(--text-light);font-size:0.85rem;">estudiante(s) inscrito(s)</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+    } catch (e) {
+        document.getElementById('gridCursos').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar cursos</h3></div>';
+    }
+}
+
+async function seleccionarCurso(card) {
+    if (!card) return;
+    const cursoId = Number(card.dataset.versionId);
+    const titulo = card.dataset.titulo || 'Curso';
+    document.getElementById('vistaCursos').style.display = 'none';
+    document.getElementById('vistaEstudiantes').style.display = 'block';
+    document.getElementById('tituloCurso').textContent = titulo;
+    document.getElementById('infoCurso').textContent = 'Cargando estudiantes inscritos...';
+
+    try {
+        const inscripciones = await API.listarInscripcionesPorCurso(cursoId);
+        const arr = Array.isArray(inscripciones) ? inscripciones : [];
+
+        document.getElementById('infoCurso').textContent = arr.length + ' estudiante(s) inscrito(s)';
+
+        const container = document.getElementById('listaEstudiantes');
+        if (arr.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="users"></i></div><h3>No hay estudiantes inscritos</h3><p style="color:var(--text-light);">Aun no se ha inscrito ningun estudiante en este curso.</p></div>';
+            return;
+        }
+
+        let html = '<div class="card"><div class="card-body">';
+        html += '<div class="table-wrapper"><table style="width:100%;border-collapse:collapse;">';
+        html += '<thead><tr style="border-bottom:2px solid var(--border);text-align:left;">';
+        html += '<th style="padding:0.75rem;">#</th>';
+        html += '<th style="padding:0.75rem;">Estudiante</th>';
+        html += '<th style="padding:0.75rem;">Fecha Inscripcion</th>';
+        html += '<th style="padding:0.75rem;">Progreso</th>';
+        html += '</tr></thead><tbody>';
+
+        arr.forEach((ins, i) => {
+            const fecha = ins.fecha ? new Date(ins.fecha).toLocaleDateString('es-ES') : '-';
+            const progreso = Math.round(ins.progreso || 0);
+            html += `<tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:0.75rem;color:var(--text-light);">${i + 1}</td>
+                <td style="padding:0.75rem;"><strong>${escapeHtml(ins.nombreEstudiante || 'Estudiante #' + ins.idEstudiante)}</strong>
+                <br><span style="color:var(--text-light);font-size:0.85rem;">${escapeHtml(ins.emailEstudiante || '')}</span></td>
+                <td style="padding:0.75rem;color:var(--text-light);">${fecha}</td>
+                <td style="padding:0.75rem;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <div class="progreso-bar"><div class="progreso-fill" style="width:${progreso}%;"></div></div>
+                        <span style="font-size:0.85rem;">${progreso}%</span>
+                    </div>
+                </td>
+            </tr>`;
+        });
+
+        html += '</tbody></table></div></div></div>';
+        container.innerHTML = html;
+    } catch (e) {
+        document.getElementById('listaEstudiantes').innerHTML = '<div class="alert alert-danger">Error al cargar estudiantes</div>';
+    }
+}
+
+function volverACursos() {
+    document.getElementById('vistaCursos').style.display = 'block';
+    document.getElementById('vistaEstudiantes').style.display = 'none';
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

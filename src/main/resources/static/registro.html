@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Registro - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .rol-opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+        .rol-opcion {
+            position: relative; border: 2px solid var(--border); border-radius: var(--radius-sm);
+            padding: 0.9rem 0.5rem; text-align: center; cursor: pointer; background: var(--surface);
+            transition-property:background-color,border-color,box-shadow; transition-duration:150ms; transition-timing-function:ease-out; min-height: 92px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .rol-opcion:hover { border-color: var(--primary); }
+        .rol-opcion input { position: absolute; opacity: 0; pointer-events: none; }
+        .rol-opcion .rol-icon { font-size: 1.7rem; line-height: 1; margin-bottom: 0.35rem; }
+        .rol-opcion strong { font-family: var(--font-display); font-size: 0.95rem; }
+        .rol-opcion small { color: var(--text-light); font-size: 0.72rem; }
+        .rol-opcion.seleccionado { border-color: var(--primary); background: var(--primary-light); }
+        .terminos-label { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.88rem; cursor: pointer; }
+        .terminos-label input { margin-top: 0.2rem; flex-shrink: 0; }
+        .form-control:disabled { background: var(--surface-2); cursor: not-allowed; opacity: 0.7; }
+        @media (max-width: 520px) {
+            .rol-opciones { grid-template-columns: 1fr; }
+            .rol-opcion { flex-direction: row; justify-content: flex-start; gap: 0.75rem; min-height: 0; padding: 0.8rem 1rem; text-align: left; }
+            .rol-opcion .rol-icon { margin-bottom: 0; }
+        }
+    </style>
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<div class="auth-container">
+    <div class="auth-card wide">
+        <div style="text-align:center;margin-bottom:1.25rem;">
+            <a href="index.html" class="auth-brand" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="199" height="40"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="199" height="40"></span></a>
+        </div>
+        <h2>Crear Cuenta</h2>
+        <p class="subtitle">Completa tus datos para comenzar</p>
+
+        <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
+        <div id="success-msg" class="alert alert-success" style="display:none;"></div>
+
+        <form id="registroForm">
+            <div class="form-section">
+                <div class="form-section-title"><span class="eyebrow">Paso 1</span>Elige tu rol</div>
+                <div class="rol-opciones" id="rolOpciones">
+                    <label class="rol-opcion" data-rol="ESTUDIANTE">
+                        <input type="radio" name="rol" value="ESTUDIANTE">
+                        <span class="rol-icon"><i data-lucide="graduation-cap"></i></span>
+                        <strong>Estudiante</strong>
+                        <small>Quiero aprender</small>
+                    </label>
+                    <label class="rol-opcion" data-rol="AUTODIDACTA">
+                        <input type="radio" name="rol" value="AUTODIDACTA">
+                        <span class="rol-icon"><i data-lucide="book-open"></i></span>
+                        <strong>Autodidacta</strong>
+                        <small>Por mi cuenta</small>
+                    </label>
+                    <label class="rol-opcion" data-rol="DOCENTE">
+                        <input type="radio" name="rol" value="DOCENTE">
+                        <span class="rol-icon"><i data-lucide="briefcase"></i></span>
+                        <strong>Docente</strong>
+                        <small>Creo cursos</small>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-section" id="seccionDatos">
+                <div class="form-section-title"><span class="eyebrow">Paso 2</span>Tus datos</div>
+                <div class="form-group">
+                    <label for="nombre">Nombre completo</label>
+                    <input type="text" id="nombre" name="nombre" autocomplete="name" class="form-control" placeholder="Tu nombre" disabled required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Correo electronico</label>
+                    <input type="email" id="email" name="email" autocomplete="email" class="form-control" placeholder="tu@email.com" disabled required>
+                </div>
+                <div class="grid grid-2" style="gap:1rem;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="contrasena">Contrasena</label>
+                        <input type="password" id="contrasena" minlength="8" name="contrasena" autocomplete="new-password" class="form-control" placeholder="Minimo 8 caracteres" disabled required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="contrasena2">Confirmar contrasena</label>
+                        <input type="password" id="contrasena2" name="contrasena2" autocomplete="new-password" class="form-control" placeholder="Repite la contrasena" disabled required>
+                    </div>
+                </div>
+            </div>
+
+            <div id="grupoEstudiante" class="form-section" style="display:none;">
+                <div class="form-section-title">Datos de estudiante <span style="font-weight:400;color:var(--text-light);font-size:0.8rem;">(opcional)</span></div>
+                <div class="form-group">
+                    <label for="grado">Grado</label>
+                    <input type="text" id="grado" class="form-control" placeholder="Ej: 11, Universidad...">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="institucionEstudiante">Institucion</label>
+                    <input type="text" id="institucionEstudiante" class="form-control" placeholder="Tu institucion educativa">
+                </div>
+            </div>
+
+            <div id="grupoAutodidacta" class="form-section" style="display:none;">
+                <div class="form-section-title">Datos de autodidacta <span style="font-weight:400;color:var(--text-light);font-size:0.8rem;">(opcional)</span></div>
+                <div class="form-group">
+                    <label for="cargo">Cargo</label>
+                    <input type="text" id="cargo" class="form-control" placeholder="Ej: Desarrollador, Analista...">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="areaInteres">Area de interes</label>
+                    <input type="text" id="areaInteres" class="form-control" placeholder="Ej: Programacion, Diseno...">
+                </div>
+            </div>
+
+            <div id="grupoDocente" class="form-section" style="display:none;">
+                <div class="form-section-title">Datos de docente <span style="font-weight:400;color:var(--text-light);font-size:0.8rem;">(opcional)</span></div>
+                <div class="form-group">
+                    <label for="materia">Materia</label>
+                    <input type="text" id="materia" class="form-control" placeholder="Ej: Matematica, Programacion...">
+                </div>
+                <div class="form-group">
+                    <label for="institucionDocente">Institucion</label>
+                    <input type="text" id="institucionDocente" class="form-control" placeholder="Tu institucion">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="biografia">Biografia</label>
+                    <textarea id="biografia" class="form-control" rows="3" placeholder="Cuentanos brevemente sobre ti..."></textarea>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <label class="terminos-label">
+                    <input type="checkbox" id="aceptaTerminos">
+                    <span>He leido y acepto los <a href="terminos.html" target="_blank" rel="noopener">terminos y condiciones</a> de ProyectaSaber.</span>
+                </label>
+            </div>
+
+            <button type="submit" id="btnCrearCuenta" class="btn btn-primary btn-lg btn-block" disabled>Crear Cuenta</button>
+        </form>
+
+        <div class="auth-footer">
+            Ya tienes cuenta? <a href="login.html">Inicia sesion</a>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+redirectIfLoggedIn();
+
+let rolSeleccionado = '';
+const gruposPorRol = { ESTUDIANTE: 'grupoEstudiante', AUTODIDACTA: 'grupoAutodidacta', DOCENTE: 'grupoDocente' };
+const camposComunes = ['nombre', 'email', 'contrasena', 'contrasena2'];
+
+document.querySelectorAll('#rolOpciones .rol-opcion').forEach(opcion => {
+    opcion.addEventListener('click', () => {
+        const radio = opcion.querySelector('input[name="rol"]');
+        radio.checked = true;
+        rolSeleccionado = radio.value;
+
+        document.querySelectorAll('#rolOpciones .rol-opcion').forEach(o => o.classList.remove('seleccionado'));
+        opcion.classList.add('seleccionado');
+
+        camposComunes.forEach(id => { document.getElementById(id).disabled = false; });
+        Object.values(gruposPorRol).forEach(id => { document.getElementById(id).style.display = 'none'; });
+        document.getElementById(gruposPorRol[rolSeleccionado]).style.display = 'block';
+
+        actualizarBotonCrear();
+    });
+});
+
+document.getElementById('aceptaTerminos').addEventListener('change', actualizarBotonCrear);
+
+function actualizarBotonCrear() {
+    const terminos = document.getElementById('aceptaTerminos').checked;
+    document.getElementById('btnCrearCuenta').disabled = !(rolSeleccionado && terminos);
+}
+
+function mostrarError(texto) {
+    const errorDiv = document.getElementById('error-msg');
+    errorDiv.textContent = texto;
+    errorDiv.style.display = 'block';
+    document.getElementById('success-msg').style.display = 'none';
+}
+
+document.getElementById('registroForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const successDiv = document.getElementById('success-msg');
+
+    const nombre = document.getElementById('nombre').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const contrasena = document.getElementById('contrasena').value;
+    const contrasena2 = document.getElementById('contrasena2').value;
+    const aceptaTerminos = document.getElementById('aceptaTerminos').checked;
+
+    if (!rolSeleccionado) { marcarInvalido(document.getElementById('rolOpciones')); return; }
+    if (!nombre) { marcarInvalido(document.getElementById('nombre')); return; }
+    if (!email) { marcarInvalido(document.getElementById('email')); return; }
+    if (!contrasena) { marcarInvalido(document.getElementById('contrasena')); return; }
+    if (contrasena.length < 8) { marcarInvalido(document.getElementById('contrasena')); return; }
+    if (!contrasena2) { marcarInvalido(document.getElementById('contrasena2')); return; }
+    if (contrasena !== contrasena2) { marcarInvalido(document.getElementById('contrasena2')); return; }
+    if (!aceptaTerminos) { marcarInvalido(document.getElementById('aceptaTerminos')); return; }
+
+    const data = { nombre, email, contrasena, contrasenaConfirmacion: contrasena2, rol: rolSeleccionado };
+    if (rolSeleccionado === 'ESTUDIANTE') {
+        data.grado = document.getElementById('grado').value.trim();
+        data.institucion = document.getElementById('institucionEstudiante').value.trim();
+    } else if (rolSeleccionado === 'AUTODIDACTA') {
+        data.cargo = document.getElementById('cargo').value.trim();
+        data.areaInteres = document.getElementById('areaInteres').value.trim();
+    } else if (rolSeleccionado === 'DOCENTE') {
+        data.materia = document.getElementById('materia').value.trim();
+        data.institucion = document.getElementById('institucionDocente').value.trim();
+        data.biografia = document.getElementById('biografia').value.trim();
+    }
+
+    try {
+        const res = await API.crearUsuario(data);
+        if (res.mensaje) {
+            successDiv.textContent = res.mensaje + (rolSeleccionado === 'DOCENTE' ? ' Podras entrar despues de verificar tu correo y ser aprobado.' : ' Redirigiendo al login...');
+            successDiv.style.display = 'block';
+            document.getElementById('error-msg').style.display = 'none';
+            const esDocente = rolSeleccionado === 'DOCENTE';
+            setTimeout(() => window.location.replace(esDocente ? 'verificar-correo.html?info=docente' : 'login.html'), 2600);
+        } else {
+            mostrarError(res.error || 'Error al crear la cuenta');
+        }
+    } catch (err) {
+        mostrarError('Error de conexion con el servidor');
+    }
+});
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

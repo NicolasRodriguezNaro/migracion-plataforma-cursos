@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Verificar correo - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+<nav class="navbar">
+    <a class="navbar-brand" href="dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="login.html">Iniciar sesion</a>
+        <a href="registro.html">Registrarse</a>
+    </div>
+</nav>
+<div class="container" style="max-width:560px;margin-top:2rem;">
+    <div class="card"><div class="card-body">
+        <h1>Verifica tu correo</h1>
+        <p style="color:var(--text-light)">Si te registraste como docente, te enviamos un enlace valido por 24 horas. Abrelo o pega el token aqui.</p>
+        <div id="msg" class="alert" style="display:none;"></div>
+        <div class="form-group">
+            <label for="token">Token de verificacion</label>
+            <input id="token" class="form-control" placeholder="Pega el token del enlace">
+        </div>
+        <button class="btn btn-primary btn-block" onclick="verificar()">Verificar</button>
+        <hr>
+        <h3>Reenviar enlace</h3>
+        <div class="form-group">
+            <label for="email">Correo</label>
+            <input id="email" type="email" class="form-control" placeholder="tu@email.com">
+        </div>
+        <button class="btn btn-outline btn-block" onclick="reenviar()">Reenviar</button>
+        <p style="margin-top:1rem;"><a href="login.html">Volver al login</a></p>
+    </div></div>
+</div>
+<script src="js/api.js"></script>
+<script>
+function mostrar(t, ok) {
+    const m = document.getElementById('msg');
+    m.style.display = 'block';
+    m.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+    m.textContent = t;
+}
+(function init() {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get('token');
+    if (t) { document.getElementById('token').value = t; verificar(); }
+    else if (q.get('info') === 'docente') {
+        mostrar('Cuenta docente creada. Revisa tu correo y luego espera la aprobacion del administrador.', true);
+    }
+})();
+async function verificar() {
+    const token = document.getElementById('token').value.trim();
+    if (!token) { mostrar('Pega el token primero.', false); return; }
+    try {
+        const res = await fetch('/MiCurosSof/api/usuarios?accion=verificarCorreo&token=' + encodeURIComponent(token));
+        const data = await res.json();
+        mostrar(data.mensaje || data.error || 'Respuesta desconocida', !!data.mensaje);
+    } catch (e) { mostrar('Error de conexion.', false); }
+}
+async function reenviar() {
+    const email = document.getElementById('email').value.trim();
+    if (!email) { mostrar('Escribe tu correo.', false); return; }
+    try {
+        const params = new URLSearchParams({ accion: 'reenviarVerificacion', email });
+        const res = await fetch('/MiCurosSof/api/usuarios', { method: 'POST', body: params });
+        const data = await res.json();
+        mostrar(data.mensaje || data.error || 'Respuesta desconocida', !!data.mensaje);
+    } catch (e) { mostrar('Error de conexion.', false); }
+}
+</script>
+<script src="js/vendor/lucide.min.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

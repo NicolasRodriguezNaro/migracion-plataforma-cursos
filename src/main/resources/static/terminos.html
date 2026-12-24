@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Terminos y Condiciones - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .soporte-hero { background:var(--hero-grad); color:#fff; border-radius:var(--radius); padding:2.5rem 2rem; margin-bottom:2rem; text-align:center; }
+        .soporte-hero h1 { color:#fff; margin-bottom:0.5rem; }
+        .soporte-hero p { color:rgba(255,255,255,0.9); margin:0; }
+        .legal h2 { font-size:1.15rem; margin:1.75rem 0 0.5rem; }
+        .legal p, .legal li { color:var(--text-light); font-size:0.93rem; }
+        .legal ul { margin:0.5rem 0 0.5rem 1.25rem; }
+        .legal li { margin-bottom:0.35rem; }
+    </style>
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="index.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="index.html">Inicio</a>
+        <a href="cursos/lista.html">Cursos</a>
+        <a href="centro-ayuda.html">Ayuda</a>
+        <a href="contacto.html">Contacto</a>
+        <a href="terminos.html" class="active">Terminos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge" style="display:none;"></span>
+        <a href="login.html" id="btnAcceso" class="btn btn-outline btn-sm">Iniciar Sesion</a>
+        <a href="registro.html" id="btnRegistro" class="btn btn-primary btn-sm">Registrarse</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:900px;">
+    <button type="button" class="btn-volver" onclick="volverAtras('index.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <div class="soporte-hero">
+        <div style="font-size:3rem;margin-bottom:0.5rem;"><i data-lucide="scroll-text"></i></div>
+        <h1>Terminos y Condiciones</h1>
+        <p>Condiciones de uso de la plataforma ProyectaSaber, una marca de Proyectando Líderes.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-body legal" id="listaTerminos">
+            <p style="color:var(--text-light);">Cargando contenido...</p>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+(function () {
+    const u = getUsuario();
+    if (u && u.rol) {
+        const badge = document.getElementById('userBadge');
+        badge.textContent = u.rol;
+        badge.style.display = 'inline-flex';
+        const b = document.getElementById('btnAcceso');
+        b.textContent = 'Ir al Panel';
+        b.href = '/MiCurosSof/dashboard.html';
+        const r = document.getElementById('btnRegistro');
+        if (r) r.style.display = 'none';
+    }
+})();
+
+// CU-006: los terminos y condiciones se cargan desde la tabla centro_ayuda.
+(async function cargarTerminos() {
+    const cont = document.getElementById('listaTerminos');
+    try {
+        const lista = await fetch(API_BASE + '/contenido?accion=terminos').then(r => r.json());
+        if (!Array.isArray(lista) || lista.length === 0) {
+            cont.innerHTML = '<p style="color:var(--text-light);">No hay contenido disponible por el momento.</p>';
+            return;
+        }
+        cont.innerHTML = lista.map(c => {
+            if (c.titulo === 'Ultima actualizacion') {
+                return `<p><strong>Ultima actualizacion:</strong> ${sanitizarHtml(c.contenido)}</p>`;
+            }
+            return `<h2>${sanitizarHtml(c.titulo)}</h2><div>${sanitizarHtml(String(c.contenido || '').replace(/\n/g, '<br>'))}</div>`;
+        }).join('');
+    } catch (e) {
+        cont.innerHTML = '<p style="color:var(--danger);">No se pudo cargar el contenido. Intenta de nuevo mas tarde.</p>';
+    }
+})();
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

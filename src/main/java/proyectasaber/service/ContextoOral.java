@@ -1,0 +1,45 @@
+package proyectasaber.service;
+
+import proyectasaber.domain.Evaluacion;
+import proyectasaber.domain.Modulo;
+import proyectasaber.domain.Tema;
+import proyectasaber.repository.jdbc.CursoVersionDAO;
+import proyectasaber.repository.jdbc.EvaluacionDAO;
+import proyectasaber.repository.jdbc.ModuloDAO;
+import proyectasaber.repository.jdbc.TemaDAO;
+
+/** Contexto academico que se envia a Gemini para la entrevista y la calificacion. */
+public final class ContextoOral {
+
+    private ContextoOral() {
+    }
+
+    public static String construir(int evaluacionOralId) {
+        Evaluacion e = new EvaluacionDAO().buscarPorId(evaluacionOralId);
+        if (e == null) return "";
+        Tema t = new TemaDAO().buscarPorId(e.idTema);
+        Modulo m = t != null ? new ModuloDAO().buscarPorId(t.idModulo) : null;
+        StringBuilder sb = new StringBuilder();
+        if (m != null) {
+            String contextoCurso = new CursoVersionDAO().obtenerContextoIACursoVersion(m.idCursoVersion);
+            if (esTexto(contextoCurso)) sb.append(contextoCurso);
+            if (esTexto(m.tituloModulo)) sb.append("Modulo: ").append(m.tituloModulo.trim()).append("\n");
+        }
+        if (t != null) {
+            if (esTexto(t.tituloTema)) sb.append("Tema: ").append(t.tituloTema.trim()).append("\n");
+            if (esTexto(t.contenidoTema)) {
+                String contenido = t.contenidoTema.trim();
+                if (contenido.length() > 4000) contenido = contenido.substring(0, 4000) + "...";
+                sb.append("Contenido del tema:\n").append(contenido).append("\n");
+            }
+        }
+        if (e != null && esTexto(e.instruccionesEvaluacion)) {
+            sb.append("Instrucciones de la evaluacion: ").append(e.instruccionesEvaluacion.trim()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private static boolean esTexto(String s) {
+        return s != null && !s.trim().isEmpty();
+    }
+}

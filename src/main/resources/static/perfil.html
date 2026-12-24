@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Mi Perfil - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="cursos/lista.html">Cursos</a>
+        <a href="perfil.html" class="active">Perfil</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">Usuario</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="grid grid-2">
+        <div class="card">
+            <div class="card-header">
+                <span>Mi Informacion Personal</span>
+            </div>
+            <div class="card-body">
+                <div id="success-msg" class="alert alert-success" style="display:none;"></div>
+                <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
+                <form id="perfilForm">
+                    <div class="form-group">
+                        <label>Nombre Completo</label>
+                        <input type="text" id="nombre" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Correo Electronico</label>
+                        <input type="email" id="email" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Nueva Contrasena (dejar vacio para no cambiar)</label>
+                        <input type="password" id="contrasena" class="form-control" placeholder="Nueva contrasena">
+                    </div>
+                    <div class="form-group">
+                        <label>Rol</label>
+                        <input type="text" id="rol" class="form-control" disabled>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+                </form>
+            </div>
+        </div>
+
+        <div>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-header"><span>Mi Actividad</span></div>
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;padding:0.75rem 0;border-bottom:1px solid var(--border);">
+                        <span style="color:var(--text-light);">Cursos inscritos</span>
+                        <strong id="numInscripciones">0</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:0.75rem 0;border-bottom:1px solid var(--border);">
+                        <span style="color:var(--text-light);">Progreso promedio</span>
+                        <strong id="progresoPromedio">0%</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:0.75rem 0;">
+                        <span style="color:var(--text-light);">Certificados obtenidos</span>
+                        <strong id="numCertificados">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>Acciones Rapidas</span></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:0.75rem;">
+                    <a href="cursos/inscripciones.html" class="btn btn-primary btn-block">Ver Mis Cursos</a>
+                    <a href="evaluaciones/resultados.html" class="btn btn-secondary btn-block">Ver Mis Resultados</a>
+                    <a href="certificados.html" class="btn btn-success btn-block">Ver Mis Certificados</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+const usuario = requireAuth();
+if (usuario) {
+    document.getElementById('userBadge').textContent = usuario.rol;
+    document.getElementById('nombre').value = usuario.nombre || '';
+    document.getElementById('email').value = usuario.email || '';
+    document.getElementById('rol').value = usuario.rol || '';
+}
+
+document.getElementById('perfilForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorDiv = document.getElementById('error-msg');
+    const successDiv = document.getElementById('success-msg');
+    const data = {
+        id: usuario.id,
+        nombre: document.getElementById('nombre').value,
+        email: document.getElementById('email').value,
+        contrasena: document.getElementById('contrasena').value || ''
+    };
+
+    try {
+        const res = await fetch(`${API_BASE}/usuarios`, { method: 'POST', body: new URLSearchParams({ accion: 'actualizarPerfil', id: data.id, nombre: data.nombre, email: data.email, contrasena: data.contrasena }) });
+        const result = await res.json();
+        if (result.mensaje) {
+            successDiv.textContent = 'Perfil actualizado correctamente';
+            successDiv.style.display = 'block';
+            errorDiv.style.display = 'none';
+        } else {
+            errorDiv.textContent = result.error || 'Error al actualizar';
+            errorDiv.style.display = 'block';
+        }
+    } catch (err) {
+        errorDiv.textContent = 'Error de conexion';
+        errorDiv.style.display = 'block';
+    }
+});
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

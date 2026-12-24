@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Cursos - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="lista.html" class="active">Cursos</a>
+        <a href="../evaluaciones/lista.html">Evaluaciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">Usuario</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <div>
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+            <h1>Cursos Disponibles</h1>
+            <p style="color:var(--text-light);">Explora todos los cursos de la plataforma</p>
+        </div>
+        <div id="btnCrear" style="display:none;">
+            <a href="crear.html" class="btn btn-primary">+ Crear Curso</a>
+        </div>
+    </div>
+
+    <div style="margin-bottom:1.5rem;">
+        <input type="text" id="busqueda" class="form-control" placeholder="Buscar cursos por titulo..." style="max-width:400px;" oninput="filtrarCursos()">
+    </div>
+
+    <div class="grid grid-3" id="gridCursos">
+        <div class="empty-state" style="grid-column:1/-1;">
+            <div class="icon"><i data-lucide="book-open"></i></div>
+            <h3>Cargando cursos...</h3>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+let todosLosCursos = [];
+let cursosInscritos = new Set();
+const usuario = requireAuth();
+const esDocenteAdmin = usuario && (usuario.rol === 'DOCENTE' || usuario.rol === 'ADMINISTRADOR');
+const esEstudiante = usuario && (usuario.rol === 'ESTUDIANTE' || usuario.rol === 'AUTODIDACTA');
+if (usuario) {
+    document.getElementById('userBadge').textContent = usuario.rol;
+    if (usuario.rol === 'DOCENTE') {
+        document.getElementById('btnCrear').style.display = 'block';
+    }
+}
+
+cargarCursos();
+
+async function cargarCursos() {
+    try {
+        let arr = await API.listarCursos();
+        arr = Array.isArray(arr) ? arr : [];
+
+        if (usuario && usuario.rol === 'DOCENTE') {
+            try {
+                const propios = await API.buscarCursosDocente(usuario.id);
+                if (Array.isArray(propios)) {
+                    const ids = new Set(arr.map(c => c.id));
+                    propios.forEach(c => { if (!ids.has(c.id)) arr.push(c); });
+                }
+            } catch (e) {}
+        }
+        todosLosCursos = arr;
+
+        if (esEstudiante && usuario) {
+            try {
+                const inscripciones = await API.misInscripciones(usuario.id);
+                if (Array.isArray(inscripciones)) {
+                    inscripciones.forEach(i => cursosInscritos.add(i.idCurso != null ? i.idCurso : i.idCursoVersion));
+                }
+            } catch (e) {}
+        }
+
+        renderizarCursos(todosLosCursos);
+    } catch (e) {
+        document.getElementById('gridCursos').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar cursos</h3></div>';
+    }
+}
+
+function renderizarCursos(cursos) {
+    const container = document.getElementById('gridCursos');
+    if (cursos.length === 0) {
+        container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="search"></i></div><h3>No se encontraron cursos</h3></div>';
+        return;
+    }
+    container.innerHTML = cursos.map(c => {
+        const id = c.id || c.idCurso;
+        const inscrito = cursosInscritos.has(id);
+        return `
+        <div class="card course-card" style="${inscrito ? 'border:2px solid var(--text-light);background:var(--surface-2);' : ''}" onclick="location.href='detalle.html?id=${id}'">
+            <div class="course-img"><i data-lucide="book-open"></i></div>
+            <div class="course-body">
+                <div style="display:flex;justify-content:space-between;align-items:start;">
+                    <div class="course-title">${escapeHtml(c.titulo || 'Sin titulo')}</div>
+                    ${inscrito ? '<span class="badge badge-success" style="font-size:0.7rem;">Inscrito</span>' : ''}
+                </div>
+                <p style="color:var(--text-light);font-size:0.85rem;margin:0.5rem 0;">${c.descripcion ? escapeHtml(c.descripcion.substring(0, 80)) + '...' : 'Sin descripcion'}</p>
+                <div class="course-meta">
+                    <span class="badge badge-primary">${escapeHtml(c.nivel || c.nivelDificultad || 'Basico')}</span>
+                    <span class="badge ${Number(c.precio || 0) > 0 ? 'badge-warning' : 'badge-success'}">${formatearPrecioCurso(c.precio)}</span>
+                    ${esDocenteAdmin ? `<span class="badge ${c.estado === 'APROBADO' ? 'badge-success' : c.estado === 'BORRADOR' ? 'badge-warning' : 'badge-danger'}">${c.estado === 'BORRADOR' ? 'Borrador' : c.estado === 'PENDIENTE' ? 'En revision' : c.estado}</span>` : ''}
+                </div>
+                ${c.fechaCreacion ? `<p style="color:var(--text-light);font-size:0.75rem;margin:0.5rem 0 0;"><i data-lucide="calendar"></i> Creado: ${formatMesAnio(c.fechaCreacion)}</p>` : ''}
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+function filtrarCursos() {
+    const texto = document.getElementById('busqueda').value.toLowerCase();
+    const filtrados = todosLosCursos.filter(c => (c.titulo || '').toLowerCase().includes(texto));
+    renderizarCursos(filtrados);
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

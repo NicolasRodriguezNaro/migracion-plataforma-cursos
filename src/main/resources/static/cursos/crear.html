@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Crear Curso - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="lista.html" class="active">Cursos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <button type="button" class="btn-volver" onclick="volverAtras('lista.html')"><i data-lucide="arrow-left"></i> Volver a cursos</button>
+    <h1 style="margin-bottom:1.5rem;" id="pageTitle">Crear Nuevo Curso</h1>
+
+    <div class="card" style="max-width:700px;">
+        <div class="card-body">
+            <div id="success-msg" class="alert alert-success" style="display:none;"></div>
+            <div id="error-msg" class="alert alert-danger" style="display:none;"></div>
+
+            <form id="crearCursoForm">
+                <div class="form-group">
+                    <label>Titulo del Curso</label>
+                    <input type="text" id="titulo" class="form-control" placeholder="Ej: Introduccion a Python" required>
+                </div>
+                <div class="form-group">
+                    <label>Descripcion</label>
+                    <textarea id="descripcion" class="form-control" placeholder="Describe el contenido del curso..." rows="4" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Nivel de Dificultad</label>
+                    <select id="nivel" class="form-control" required>
+                        <option value="Basico">Basico</option>
+                        <option value="Intermedio">Intermedio</option>
+                        <option value="Avanzado">Avanzado</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Precio del Curso</label>
+                    <div style="display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;">
+                        <label style="display:flex;gap:0.4rem;align-items:center;font-weight:normal;margin:0;">
+                            <input type="radio" name="tipoPrecio" value="gratis" checked> Gratuito
+                        </label>
+                        <label style="display:flex;gap:0.4rem;align-items:center;font-weight:normal;margin:0;">
+                            <input type="radio" name="tipoPrecio" value="pago"> De pago (COP)
+                        </label>
+                    </div>
+                    <div id="precioWrap" style="display:none;margin-top:0.75rem;">
+                        <input type="number" id="precio" class="form-control" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Ej: 50000">
+                        <small style="color:var(--text-light);font-size:0.75rem;">Valor entre $1 y $1.000.000 COP. No se permiten valores negativos.</small>
+                    </div>
+                </div>
+                <div style="display:flex;gap:1rem;">
+                    <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">Crear Curso</button>
+                    <a href="lista.html" class="btn btn-outline btn-lg">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth('DOCENTE');
+if (usuario) document.getElementById('userBadge').textContent = 'DOCENTE';
+
+const params = new URLSearchParams(window.location.search);
+const esEdicion = params.get('editar') === 'true';
+const cursoId = params.get('id');
+const precioWrap = document.getElementById('precioWrap');
+const precioInput = document.getElementById('precio');
+const radiosPrecio = document.querySelectorAll('input[name="tipoPrecio"]');
+
+function esPrecioDePago() {
+    const seleccionado = document.querySelector('input[name="tipoPrecio"]:checked');
+    return seleccionado && seleccionado.value === 'pago';
+}
+
+function actualizarVistaPrecio() {
+    const dePago = esPrecioDePago();
+    precioWrap.style.display = dePago ? 'block' : 'none';
+    if (!dePago) precioInput.value = '';
+}
+
+radiosPrecio.forEach(radio => radio.addEventListener('change', actualizarVistaPrecio));
+actualizarVistaPrecio();
+
+if (esEdicion && cursoId) {
+    document.getElementById('pageTitle').textContent = 'Editar Curso';
+    document.getElementById('submitBtn').textContent = 'Guardar Cambios';
+    cargarCurso();
+}
+
+async function cargarCurso() {
+    try {
+        const curso = await API.buscarCurso(cursoId);
+        if (curso && !curso.error) {
+            document.getElementById('titulo').value = curso.titulo || '';
+            document.getElementById('descripcion').value = curso.descripcion || '';
+            document.getElementById('nivel').value = curso.nivel || 'Basico';
+            const precio = Number(curso.precio || 0);
+            if (precio > 0) {
+                document.querySelector('input[name="tipoPrecio"][value="pago"]').checked = true;
+                precioInput.value = precio;
+            } else {
+                document.querySelector('input[name="tipoPrecio"][value="gratis"]').checked = true;
+            }
+            actualizarVistaPrecio();
+        }
+    } catch (e) {
+        document.getElementById('error-msg').textContent = 'Error al cargar curso';
+        document.getElementById('error-msg').style.display = 'block';
+    }
+}
+
+document.getElementById('crearCursoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorDiv = document.getElementById('error-msg');
+    const successDiv = document.getElementById('success-msg');
+    errorDiv.style.display = 'none';
+    successDiv.style.display = 'none';
+
+    let precio = 0;
+    if (esPrecioDePago()) {
+        precio = Number(precioInput.value);
+        if (!Number.isInteger(precio) || precio < 1 || precio > 1000000) {
+            marcarInvalido(precioInput);
+            errorDiv.textContent = 'El precio debe ser un numero entero entre 1 y 1.000.000 COP';
+            errorDiv.style.display = 'block';
+            return;
+        }
+    }
+
+    const data = {
+        titulo: document.getElementById('titulo').value,
+        descripcion: document.getElementById('descripcion').value,
+        nivelDificultad: document.getElementById('nivel').value,
+        precio: precio,
+        idDocente: usuario.id
+    };
+
+    try {
+        let res;
+        if (esEdicion && cursoId) {
+            data.id = cursoId;
+            data.estado = 'PENDIENTE';
+            res = await API.actualizarCurso(data);
+        } else {
+            res = await API.crearCurso(data);
+        }
+
+        if (res.mensaje) {
+            if (esEdicion) {
+                successDiv.textContent = 'Curso actualizado correctamente';
+                successDiv.style.display = 'block';
+                setTimeout(() => { window.location.href = `gestionar.html?id=${cursoId}`; }, 1200);
+            } else {
+                window.location.href = `gestionar.html?id=${res.id}`;
+            }
+        } else {
+            errorDiv.textContent = res.error || 'Error al guardar';
+            errorDiv.style.display = 'block';
+        }
+    } catch (err) {
+        errorDiv.textContent = 'Error de conexion';
+        errorDiv.style.display = 'block';
+    }
+});
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

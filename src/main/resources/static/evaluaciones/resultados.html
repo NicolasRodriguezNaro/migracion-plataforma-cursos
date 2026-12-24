@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Resultados - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="lista.html">Evaluaciones</a>
+        <a href="resultados.html" class="active">Resultados</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">ESTUDIANTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:800px;">
+<button type="button" class="btn-volver" onclick="volverAtras('lista.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <h1 style="margin-bottom:1.5rem;">Mis Resultados</h1>
+
+    <div id="resultadosContainer">
+        <div class="empty-state">
+            <div class="icon"><i data-lucide="trending-up"></i></div>
+            <h3>Cargando resultados...</h3>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth();
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+cargarResultados();
+
+async function cargarResultados() {
+    try {
+        const resultados = await API.listarResultadosPorEstudiante(usuario.id);
+        const arr = Array.isArray(resultados) ? resultados : [];
+        const container = document.getElementById('resultadosContainer');
+        if (arr.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="clipboard-list"></i></div><h3>No tienes resultados aun</h3><p style="color:var(--text-light);">Realiza una evaluacion para ver tus resultados aqui.</p><a href="lista.html" class="btn btn-primary" style="margin-top:1rem;">Ver Evaluaciones</a></div>';
+            return;
+        }
+        container.innerHTML = arr.map(r => {
+            const aprobado = (r.nota || 0) >= 70;
+            return `
+            <div class="card" style="margin-bottom:1rem;">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+                        <div>
+                            <h3 style="margin:0 0 0.25rem;">${escapeHtml(r.tituloTema || ('Evaluacion #' + r.idEvaluacion))}</h3>
+                            <p style="color:var(--text-light);font-size:0.85rem;margin:0;">Curso: <strong style="color:var(--text);">${escapeHtml(r.tituloCurso || '-')}</strong></p>
+                            <p style="color:var(--text-light);font-size:0.8rem;margin:0.25rem 0 0;">Tipo: ${escapeHtml(r.tipo || 'ESCRITA')} &middot; ${r.fecha ? formatDate(r.fecha) : ''}</p>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="font-size:2rem;font-weight:800;color:${aprobado ? 'var(--success)' : 'var(--danger)'};">${r.nota || 0}%</div>
+                            <span class="badge ${aprobado ? 'badge-success' : 'badge-danger'}">${r.estado || (aprobado ? 'APROBADO' : 'REPROBADO')}</span>
+                        </div>
+                    </div>
+                    <a href="revision.html?resultadoId=${r.id}" class="btn btn-outline btn-sm" style="margin-top:1rem;">Ver mi evaluacion</a>
+                </div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        document.getElementById('resultadosContainer').innerHTML = '<div class="alert alert-danger">Error al cargar resultados</div>';
+    }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

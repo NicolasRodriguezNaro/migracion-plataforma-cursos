@@ -1,0 +1,50 @@
+package proyectasaber.service;
+
+import org.springframework.stereotype.Service;
+import proyectasaber.domain.CursoVersion;
+import proyectasaber.domain.ReporteDesempeno;
+import proyectasaber.repository.jdbc.CursoVersionDAO;
+import proyectasaber.repository.jdbc.ReporteDesempenoDAO;
+
+import java.util.List;
+
+/**
+ * Reportes de desempeno por version de curso. Portado de ReporteServlet.
+ */
+@Service
+public class ReporteService {
+
+    private final ReporteDesempenoDAO reporteDAO = new ReporteDesempenoDAO();
+    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+
+    public List<CursoVersion> versionesAprobadas() {
+        return versionDAO.listarAprobadas();
+    }
+
+    public CursoVersion buscarVersion(int id) {
+        return versionDAO.buscarPorId(id);
+    }
+
+    public List<ReporteDesempeno> reportesPorVersion(int idCursoVersion) {
+        return reporteDAO.buscarPorCursoVersion(idCursoVersion);
+    }
+
+    public String reporteJson(ReporteDesempeno r) {
+        return "{\"id\":" + r.getIdReporteDesempeno()
+            + ",\"periodo\":\"" + escapeJson(r.periodoReporteDesempeno) + "\""
+            + ",\"promedio\":" + r.promedioNotasReporteDesempeno
+            + ",\"totalInscripciones\":" + r.totalInscripcionesReporteDesempeno
+            + ",\"idCursoVersion\":" + r.idCursoVersion + "}";
+    }
+
+    public String generarJson(int cursoVersionId) {
+        ReporteDesempeno reporte = reporteDAO.generarReporteDesempeno(cursoVersionId);
+        return reporte != null
+                ? "{\"mensaje\":\"Reporte generado\",\"id\":" + reporte.getIdReporteDesempeno() + "}"
+                : "{\"error\":\"No se pudo generar\"}";
+    }
+
+    private String escapeJson(String s) {
+        return proyectasaber.domain.JsonUtil.escape(s);
+    }
+}

@@ -1,0 +1,223 @@
+package proyectasaber.websocket;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import proyectasaber.domain.ConfiguracionEvaluacionIA;
+import proyectasaber.domain.ConfiguracionSistema;
+import proyectasaber.domain.Inscripcion;
+import proyectasaber.domain.SesionEvaluacionOral;
+import proyectasaber.domain.enums.EstadoSesionOral;
+import proyectasaber.repository.jdbc.AutorizacionDAO;
+import proyectasaber.repository.jdbc.ConfiguracionEvaluacionIADAO;
+import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
+import proyectasaber.repository.jdbc.InscripcionDAO;
+import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
+import proyectasaber.service.ContextoOral;
+import proyectasaber.service.ServicioEvaluacionIA;
+import proyectasaber.service.SesionOralActiva;
+import proyectasaber.service.TicketOralStore;
+import proyectasaber.util.LogUtil;
+
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * WebSocket que conecta al navegador con el proxy del servidor hacia Gemini Live.
+ * El navegador nunca recibe la API key ni la transcripcion autoritativa.
+ *
+ * Equivalente Spring de SesionOralLiveSocket (@ServerEndpoint en /api/sesion-oral/live).
+ */
+@Component
+public class OralLiveHandler extends TextWebSocketHandler {
+
+    private static final Logger LOG = Logger.getLogger("MiCurosSof.OralSocket");
+
+    private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
+    private final ConfiguracionEvaluacionIADAO configuracionDAO = new ConfiguracionEvaluacionIADAO();
+    private final ConfiguracionSistemaDAO configuracionSistemaDAO = new ConfiguracionSistemaDAO();
+    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final AutorizacionDAO authDAO = new AutorizacionDAO();
+
+    /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
+    private final ConcurrentHashMap<String, SesionOralActiva> activas = new ConcurrentHashMap<>();
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) {
+        SesionOralActiva activa = null;
+        try {
+            String ticket = parametro(session.getUri(), "ticket");
+            TicketOralStore.Ticket t = TicketOralStore.consumir(ticket);
+            if (t == null) {
+                rechazar(session, "Ticket de sesion invalido o expirado");
+                return;
+            }
+            int idSesion = t.idSesion;
+
+            SesionEvaluacionOral s = sesionDAO.buscarPorId(idSesion);
+            if (s == null) {
+                rechazar(session, "Sesion no encontrada");
+                return;
+            }
+            if (s.estadoSesionEvaluacionOral != EstadoSesionOral.INICIADA
+                    && s.estadoSesionEvaluacionOral != EstadoSesionOral.EN_CURSO) {
+                rechazar(session, "La sesion ya no esta activa");
+                return;
+            }
+            if (!esDueno(s, t)) {
+                rechazar(session, "No autorizado");
+                return;
+            }
+
+            ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(s.idEvaluacionOral);
+            if (config == null) {
+                rechazar(session, "La evaluacion no tiene configuracion de IA");
+                return;
+            }
+            ConfiguracionSistema cs = configuracionSistemaDAO.buscar();
+            String apiKey = cs != null ? cs.apiKeyIAConfiguracionSistema : null;
+            if (apiKey == null || apiKey.trim().isEmpty()) {
+                rechazar(session, "La API key de IA no esta configurada");
+                return;
+            }
+
+            String modelo = cs.modeloIAConfiguracionSistema;
+            if (modelo == null || modelo.trim().isEmpty() || !ServicioEvaluacionIA.esModeloLive(modelo)) {
+                modelo = ServicioEvaluacionIA.MODELO_LIVE_POR_DEFECTO;
+            }
+            int duracion = config.duracionMaximaSegundosConfiguracionEvaluacionIA > 0
+                    ? config.duracionMaximaSegundosConfiguracionEvaluacionIA
+                    : (cs.duracionMaximaEvaluacionOralConfiguracionSistema > 0
+                        ? cs.duracionMaximaEvaluacionOralConfiguracionSistema : 300);
+            String contexto = ContextoOral.construir(s.idEvaluacionOral);
+            String instruccion = new ServicioEvaluacionIA()
+                    .construirInstruccionSistema(config.getIdConfiguracionEvaluacionIA(), contexto);
+            float umbral = s.porcentajeAprobacionAplicadoSesionEvaluacionOral > 0
+                    ? s.porcentajeAprobacionAplicadoSesionEvaluacionOral
+                    : config.porcentajeMinimoAprobacionConfiguracionEvaluacionIA;
+
+            long inicioMs = s.fechaInicioSesionEvaluacionOral != null
+                    ? s.fechaInicioSesionEvaluacionOral.getTime()
+                    : System.currentTimeMillis();
+            if (duracion > 0
+                    && (System.currentTimeMillis() - inicioMs) / 1000L >= duracion) {
+                new SesionEvaluacionOralDAO().marcarErrorSesionEvaluacionOral(
+                        idSesion, "Tiempo maximo de la evaluacion excedido");
+                rechazar(session, "La sesion expiro por tiempo");
+                return;
+            }
+
+            activa = new SesionOralActiva(idSesion, t.idUsuario, s.idEvaluacionOral, s.idInscripcion,
+                    config.getIdConfiguracionEvaluacionIA(), modelo.trim(), "Charon", duracion,
+                    instruccion, umbral, inicioMs);
+            activa.setNavegador(new WebSocketNavegador(session));
+            SesionOralActiva.registrar(activa);
+            activas.put(session.getId(), activa);
+            activa.conectarGemini();
+        } catch (Exception e) {
+            LogUtil.registrar(LOG, Level.SEVERE, "No se pudo abrir la sesion oral", e);
+            if (activa != null) {
+                activas.remove(session.getId());
+                activa.cerrarSesion();
+            }
+            rechazar(session, "No se pudo iniciar la sesion de voz");
+        }
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        SesionOralActiva activa = activas.get(session.getId());
+        if (activa != null) activa.recibirNavegador(message.getPayload());
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        SesionOralActiva activa = activas.remove(session.getId());
+        if (activa != null) activa.navegadorCerrado();
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable exception) {
+        LOG.log(Level.WARNING, "Error en WebSocket oral del navegador", exception);
+        SesionOralActiva activa = activas.remove(session.getId());
+        if (activa != null) activa.navegadorCerrado();
+    }
+
+    private boolean esDueno(SesionEvaluacionOral s, TicketOralStore.Ticket t) {
+        if ("ADMINISTRADOR".equals(t.rol)) return true;
+        Inscripcion ins = inscripcionDAO.buscarPorId(s.idInscripcion);
+        if (ins == null || ins.idAprendiz != t.idUsuario) return false;
+        Integer versionEval = authDAO.versionDeEvaluacion(s.idEvaluacionOral);
+        Integer versionIns = authDAO.versionDeInscripcion(s.idInscripcion);
+        return versionEval != null && versionIns != null && versionEval.equals(versionIns);
+    }
+
+    private String parametro(URI uri, String nombre) {
+        if (uri == null || uri.getRawQuery() == null) return null;
+        for (String par : uri.getRawQuery().split("&")) {
+            int igual = par.indexOf('=');
+            String clave = igual >= 0 ? par.substring(0, igual) : par;
+            if (clave.equals(nombre)) {
+                String valor = igual >= 0 ? par.substring(igual + 1) : "";
+                try {
+                    return URLDecoder.decode(valor, StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void rechazar(WebSocketSession session, String motivo) {
+        try {
+            if (session.isOpen()) {
+                session.close(CloseStatus.POLICY_VIOLATION.withReason(motivo));
+            }
+        } catch (Exception e) {
+            LogUtil.registrar(LOG, Level.FINE, "No se pudo cerrar el WebSocket rechazado", e);
+        }
+    }
+
+    /** Adapta la sesion WebSocket de Spring al contrato Navegador de SesionOralActiva. */
+    private static final class WebSocketNavegador implements SesionOralActiva.Navegador {
+        private final WebSocketSession session;
+
+        WebSocketNavegador(WebSocketSession session) {
+            this.session = session;
+        }
+
+        @Override
+        public void enviar(String json) {
+            synchronized (session) {
+                try {
+                    if (session.isOpen()) session.sendMessage(new TextMessage(json));
+                } catch (Exception e) {
+                    LogUtil.registrar(LOG, Level.FINE, "No se pudo enviar mensaje al navegador", e);
+                }
+            }
+        }
+
+        @Override
+        public void cerrar(String motivo) {
+            synchronized (session) {
+                try {
+                    if (session.isOpen()) session.close(CloseStatus.NORMAL.withReason(motivo));
+                } catch (Exception e) {
+                    LogUtil.registrar(LOG, Level.FINE, "No se pudo cerrar el WebSocket del navegador", e);
+                }
+            }
+        }
+
+        @Override
+        public boolean estaAbierto() {
+            return session.isOpen();
+        }
+    }
+}

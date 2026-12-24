@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Contenido del Tema - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .recurso-item { display:flex; justify-content:space-between; align-items:center; padding:0.75rem; border-bottom:1px solid var(--border); }
+        .recurso-item:last-child { border-bottom:none; }
+        .upload-zone { border:2px dashed var(--border); border-radius:8px; padding:2rem; text-align:center; cursor:pointer; transition:all 0.3s; }
+        .upload-zone:hover { border-color:var(--primary); background:var(--accent-soft); }
+        .editor-toolbar { display:flex; gap:0.25rem; padding:0.5rem; background:var(--bg); border:1px solid var(--border); border-bottom:none; border-radius:var(--radius-sm) var(--radius-sm) 0 0; }
+        .editor-toolbar button { padding:0.4rem 0.7rem; border:1px solid var(--border); background:var(--surface); border-radius:4px; cursor:pointer; font-size:0.85rem; transition-property:background-color,border-color,color; transition-duration:150ms; transition-timing-function:ease-out; }
+        .editor-toolbar button:hover { background:var(--primary-light); border-color:var(--primary); }
+        .editor-textarea { border-radius:0 0 var(--radius-sm) var(--radius-sm); font-family:'Courier New',monospace; font-size:0.9rem; line-height:1.6; }
+        .help-card { background:var(--primary-light); border:1px solid var(--primary); border-radius:var(--radius-sm); padding:1rem; margin-top:1rem; }
+        .help-card h4 { color:var(--primary); margin-bottom:0.5rem; font-size:0.9rem; }
+        .help-card p { font-size:0.8rem; color:var(--text-light); margin:0.25rem 0; }
+        .help-card code { background:var(--surface); padding:0.1rem 0.3rem; border-radius:3px; font-size:0.75rem; }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="mis-cursos.html">Mis Cursos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <button type="button" id="btnVolver" class="btn-volver"><i data-lucide="arrow-left"></i> Volver a gestionar</button>
+
+    <h1 id="tituloTema" style="margin-bottom:0.5rem;">Cargando tema...</h1>
+    <p id="subtituloModulo" style="color:var(--text-light);margin-bottom:1rem;"></p>
+    <div id="avisoSoloLectura" class="alert alert-info" style="display:none;"></div>
+
+    <div class="split-2-1">
+        <!-- Columna izquierda: Editor de contenido -->
+        <div>
+            <div class="card">
+                <div class="card-body">
+                    <h2 style="margin-bottom:1rem;">Contenido del Tema</h2>
+                    <div class="form-group">
+                        <label>Titulo</label>
+                        <input type="text" id="temaTitulo" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Contenido</label>
+                        <div class="editor-toolbar" id="editorToolbar">
+                            <button type="button" onclick="insertarFormato('## ')" title="Titulo"><i data-lucide="file"></i> H2</button>
+                            <button type="button" onclick="insertarFormato('### ')" title="Subtitulo"><i data-lucide="file-text"></i> H3</button>
+                            <button type="button" onclick="insertarFormato('**', '**')" title="Negrita"><strong>B</strong></button>
+                            <button type="button" onclick="insertarFormato('*', '*')" title="Cursiva"><em>I</em></button>
+                            <button type="button" onclick="insertarFormato('`', '`')" title="Codigo">&#60;/&#62;</button>
+                            <button type="button" onclick="insertarFormato('- ')" title="Lista">&#8226; Lista</button>
+                            <button type="button" onclick="insertarFormato('1. ')" title="Lista numerada">1. Lista</button>
+                            <button type="button" onclick="insertarFormato('> ')" title="Cita"><i data-lucide="message-circle"></i> Cita</button>
+                            <button type="button" onclick="insertarFormato('\n```\n', '\n```\n')" title="Bloque de codigo">{ } Codigo</button>
+                        </div>
+                        <textarea id="temaContenido" class="form-control editor-textarea" rows="16" placeholder="Escribe el contenido del tema aqui...
+
+Ejemplo:
+## Introduccion
+Este tema cubre los fundamentos de programacion.
+
+### Conceptos clave
+- Variables
+- Tipos de datos
+- Operadores
+
+### Ejemplo de codigo
+```python
+nombre = 'Mundo'
+print(f'Hola {nombre}')
+```"></textarea>
+                    </div>
+                    <input type="hidden" id="temaOrden">
+                    <input type="hidden" id="temaModuloId">
+                    <div style="display:flex;gap:0.75rem;">
+                        <button class="btn btn-primary" id="btnGuardarContenido" onclick="guardarContenido()">Guardar Contenido</button>
+                        <button class="btn btn-outline" onclick="vistaPrevia()">Vista Previa</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vista previa -->
+            <div id="vistaPrevia" style="display:none;margin-top:1rem;">
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin-bottom:1rem;">Vista Previa</h3>
+                        <div id="previewContent" style="white-space:pre-wrap;font-size:0.9rem;line-height:1.6;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna derecha: Archivos y recursos -->
+        <div>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-body">
+                    <h2 style="margin-bottom:1rem;">Archivos / Recursos</h2>
+                    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                        <div style="font-size:2rem;margin-bottom:0.5rem;"><i data-lucide="paperclip"></i></div>
+                        <p style="font-weight:500;">Haz clic para subir un archivo PDF</p>
+                        <p style="color:var(--text-light);font-size:0.8rem;">Solo archivos PDF (maximo 100 MB)</p>
+                        <input type="file" id="fileInput" style="display:none;" accept=".pdf,application/pdf" onchange="subirArchivo(this)">
+                    </div>
+
+                    <div id="listaRecursos" style="margin-top:1rem;"></div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-body">
+                    <h2 style="margin-bottom:1rem;">Evaluaciones</h2>
+                    <div id="listaEvaluaciones"></div>
+                    <a id="btnCrearEval" href="#" class="btn btn-outline btn-sm btn-block" style="margin-top:0.5rem;">+ Crear Evaluacion</a>
+                </div>
+            </div>
+
+            <div class="help-card">
+                <h4>Guia rapida de formato</h4>
+                <p><code>## Titulo</code> - Titulo grande</p>
+                <p><code>### Subtitulo</code> - Subtitulo</p>
+                <p><code>**negrita**</code> - Texto en negrita</p>
+                <p><code>*cursiva*</code> - Texto en cursiva</p>
+                <p><code>`codigo`</code> - Codigo en linea</p>
+                <p><code>- elemento</code> - Lista con viñetas</p>
+                <p><code>> cita</code> - Cita destacada</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const temaId = params.get('idTema');
+const cursoId = params.get('cursoId');
+const versionId = params.get('versionId') || cursoId;
+const usuario = requireAuth('DOCENTE');
+
+document.getElementById('btnVolver').onclick = () => volverAtras(`gestionar.html?id=${cursoId}`);
+document.getElementById('btnCrearEval').href = `../evaluaciones/crear.html?idTema=${temaId}&cursoId=${cursoId}`;
+
+let soloLectura = false;
+let estadoVersion = 'BORRADOR';
+
+async function detectarSoloLectura() {
+    try {
+        const v = await API.buscarCursoVersion(versionId);
+        if (v && !v.error && v.estado) {
+            estadoVersion = v.estado;
+            soloLectura = v.estado !== 'BORRADOR';
+        }
+    } catch (e) {}
+    if (soloLectura) aplicarSoloLectura();
+}
+
+function aplicarSoloLectura() {
+    ['temaTitulo', 'temaContenido'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
+    });
+    const toolbar = document.getElementById('editorToolbar');
+    if (toolbar) toolbar.style.display = 'none';
+    const btnGuardar = document.getElementById('btnGuardarContenido');
+    if (btnGuardar) btnGuardar.style.display = 'none';
+    const upload = document.getElementById('uploadZone');
+    if (upload) upload.style.display = 'none';
+    const btnCrear = document.getElementById('btnCrearEval');
+    if (btnCrear) btnCrear.style.display = 'none';
+    const aviso = document.getElementById('avisoSoloLectura');
+    if (aviso) {
+        aviso.style.display = 'block';
+        aviso.innerHTML = '<strong>Solo lectura.</strong> Esta version esta ' +
+            (estadoVersion === 'PENDIENTE' ? 'en revision por el administrador' : 'publicada') +
+            '. Para editarla, crea una nueva version desde Gestionar.';
+    }
+}
+
+async function iniciar() {
+    await detectarSoloLectura();
+    if (temaId) cargarTema();
+}
+
+if (temaId) iniciar(); else detectarSoloLectura();
+
+function insertarFormato(inicio, fin) {
+    const textarea = document.getElementById('temaContenido');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = textarea.value.substring(start, end);
+    const replacement = inicio + selectedText + (fin || '');
+    textarea.value = textarea.value.substring(0, start) + replacement + textarea.value.substring(end);
+    textarea.focus();
+    textarea.selectionStart = start + inicio.length;
+    textarea.selectionEnd = start + inicio.length + selectedText.length;
+}
+
+function vistaPrevia() {
+    const contenido = document.getElementById('temaContenido').value;
+    const previewDiv = document.getElementById('vistaPrevia');
+    const previewContent = document.getElementById('previewContent');
+
+    if (previewDiv.style.display === 'none') {
+        // Simple markdown-like preview
+        let html = escapeHtml(contenido)
+            .replace(/## (.+)/g, '<h2>$1</h2>')
+            .replace(/### (.+)/g, '<h3>$1</h3>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>')
+            .replace(/`(.+?)`/g, '<code style="background:var(--bg);padding:0.1rem 0.3rem;border-radius:3px;">$1</code>')
+            .replace(/^- (.+)/gm, '<li>$1</li>')
+            .replace(/^&gt; (.+)/gm, '<blockquote style="border-left:3px solid var(--primary);padding-left:1rem;color:var(--text-light);margin:0.5rem 0;">$1</blockquote>')
+            .replace(/\n/g, '<br>');
+        previewContent.innerHTML = html || '<p style="color:var(--text-light);">No hay contenido para previsualizar</p>';
+        previewDiv.style.display = 'block';
+    } else {
+        previewDiv.style.display = 'none';
+    }
+}
+
+async function cargarTema() {
+    try {
+        const modulos = await API.listarModulos(versionId);
+        let temaEncontrado = null;
+        let moduloNombre = '';
+
+        const arr = Array.isArray(modulos) ? modulos : [];
+        for (const m of arr) {
+            const temas = await API.listarTemas(m.id);
+            const temasArr = Array.isArray(temas) ? temas : [];
+            for (const t of temasArr) {
+                if (String(t.id) === String(temaId)) {
+                    temaEncontrado = t;
+                    moduloNombre = m.titulo;
+                    break;
+                }
+            }
+            if (temaEncontrado) break;
+        }
+
+        if (!temaEncontrado) {
+            document.getElementById('tituloTema').textContent = 'Tema no encontrado';
+            return;
+        }
+
+        document.getElementById('tituloTema').textContent = temaEncontrado.titulo;
+        document.getElementById('subtituloModulo').textContent = `Modulo: ${moduloNombre}`;
+        document.getElementById('temaTitulo').value = temaEncontrado.titulo;
+        document.getElementById('temaContenido').value = temaEncontrado.contenido || '';
+        document.getElementById('temaOrden').value = temaEncontrado.orden;
+        document.getElementById('temaModuloId').value = temaEncontrado.idModulo;
+
+        cargarRecursos();
+        cargarEvaluaciones();
+    } catch (e) {
+        document.getElementById('tituloTema').textContent = 'Error al cargar el tema';
+    }
+}
+
+let recursosExistentes = [];
+let recursosNuevos = [];
+let recursosEliminados = [];
+
+async function guardarContenido() {
+    if (soloLectura) { alert('Solo lectura: esta version no esta en borrador y no se puede editar.'); return; }
+    const titulo = document.getElementById('temaTitulo').value.trim();
+    const contenido = document.getElementById('temaContenido').value.trim();
+    const orden = document.getElementById('temaOrden').value;
+    const moduloId = document.getElementById('temaModuloId').value;
+
+    if (!titulo) { marcarInvalido(document.getElementById('temaTitulo')); return; }
+
+    const invalido = recursosNuevos.find(n => !/\.pdf$/i.test(n.file.name));
+    if (invalido) {
+        avisar('Formato no permitido. Solo puedes subir archivos PDF.', 'danger');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('accion', 'guardarTemaCompleto');
+    formData.append('id', temaId);
+    formData.append('titulo', titulo);
+    formData.append('contenido', contenido);
+    formData.append('orden', orden);
+    formData.append('moduloId', moduloId);
+    formData.append('eliminarIds', recursosEliminados.join(','));
+    formData.append('numArchivos', recursosNuevos.length);
+    recursosNuevos.forEach((n, i) => {
+        formData.append('archivo_' + i, n.file);
+    });
+
+    try {
+        const res = await API.guardarTemaCompleto(formData);
+        if (res.mensaje) {
+            recursosNuevos = [];
+            recursosEliminados = [];
+            if (res.archivosRechazados > 0) {
+                avisar('El contenido se guardo, pero ' + res.archivosRechazados +
+                    ' archivo(s) no se pudieron subir. Solo se permiten PDF.', 'warning');
+            } else {
+                avisar('Contenido guardado exitosamente', 'success');
+            }
+            cargarTema();
+        } else {
+            avisar(res.error || 'Error al guardar', 'danger');
+        }
+    } catch (e) {
+        avisar('Error de conexion al guardar', 'danger');
+    }
+}
+
+async function cargarRecursos() {
+    try {
+        const recursos = await API.listarRecursos(temaId);
+        recursosExistentes = Array.isArray(recursos) ? recursos : [];
+        renderRecursos();
+    } catch (e) {}
+}
+
+function renderRecursos() {
+    const container = document.getElementById('listaRecursos');
+    const iconos = { 'PDF': '<i data-lucide="file-text"></i>', 'VIDEO': '<i data-lucide="video"></i>', 'AUDIO': '<i data-lucide="headphones"></i>', 'OTRO': '<i data-lucide="paperclip"></i>' };
+    let html = '';
+
+    const visibles = recursosExistentes.filter(r => !recursosEliminados.includes(r.id));
+    visibles.forEach(r => {
+        const icono = iconos[r.tipo] || '<i data-lucide="paperclip"></i>';
+        const nombre = r.nombre || (r.url ? r.url.split('/').pop() : 'Recurso');
+        const extra = r.duracionSegundos > 0 ? ` - ${r.duracionSegundos}s` : '';
+        html += `
+            <div class="recurso-item">
+                <div>
+                    <span style="font-size:1.2rem;">${icono}</span>
+                    <strong style="margin-left:0.5rem;">${escapeHtml(nombre)}</strong>
+                    <p style="color:var(--text-light);font-size:0.75rem;margin:0;">${escapeHtml(r.tipo)}${r.formato ? ' - ' + escapeHtml(r.formato) : ''}${extra}</p>
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="btn btn-outline btn-add-sm">Ver</a>
+                    ${soloLectura ? '' : `<button class="btn btn-danger btn-add-sm" onclick="quitarRecursoExistente(${r.id})">X</button>`}
+                </div>
+            </div>
+        `;
+    });
+
+    recursosNuevos.forEach((n, idx) => {
+        const icono = iconos[n.tipo] || '<i data-lucide="paperclip"></i>';
+        html += `
+            <div class="recurso-item" style="background:var(--warning-light);">
+                <div>
+                    <span style="font-size:1.2rem;">${icono}</span>
+                    <strong style="margin-left:0.5rem;">${escapeHtml(n.file.name)}</strong>
+                    <p style="color:var(--warning);font-size:0.75rem;margin:0;">${escapeHtml(n.tipo)} - pendiente de guardar</p>
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-danger btn-add-sm" onclick="quitarRecursoNuevo(${idx})">X</button>
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html || '<p style="color:var(--text-light);font-size:0.85rem;text-align:center;padding:0.5rem 0;">No hay archivos subidos</p>';
+}
+
+function subirArchivo(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const extension = (file.name.split('.').pop() || '').toLowerCase();
+    if (extension !== 'pdf') {
+        input.value = '';
+        avisar('Formato no permitido. Solo puedes subir archivos PDF.', 'danger');
+        return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+        input.value = '';
+        avisar('El archivo supera el limite de 100 MB.', 'warning');
+        return;
+    }
+
+    recursosNuevos.push({ file: file, tipo: 'PDF', formato: 'PDF' });
+    input.value = '';
+    renderRecursos();
+}
+
+function quitarRecursoExistente(id) {
+    preguntar('Marcar este archivo para eliminar? Se aplicara al guardar.').then(function (ok) {
+        if (!ok) return;
+        if (!recursosEliminados.includes(id)) recursosEliminados.push(id);
+        renderRecursos();
+    });
+}
+
+function quitarRecursoNuevo(idx) {
+    recursosNuevos.splice(idx, 1);
+    renderRecursos();
+}
+
+async function eliminarRecurso(id) {
+    quitarRecursoExistente(id);
+}
+
+async function cargarEvaluaciones() {
+    try {
+        const evals = await API.listarEvaluaciones(temaId);
+        const arr = Array.isArray(evals) ? evals : [];
+        const container = document.getElementById('listaEvaluaciones');
+        if (arr.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-light);font-size:0.85rem;text-align:center;">No hay evaluaciones</p>';
+            return;
+        }
+        container.innerHTML = arr.map(e => `
+            <div style="padding:0.5rem 0;border-bottom:1px solid var(--border);">
+                <span class="badge badge-primary">${escapeHtml(e.tipo)}</span>
+                <span style="margin-left:0.5rem;font-size:0.85rem;">${escapeHtml(e.instrucciones || 'Sin instrucciones')}</span>
+            </div>
+        `).join('');
+    } catch (e) {}
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

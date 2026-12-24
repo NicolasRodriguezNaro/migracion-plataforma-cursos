@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Gestionar Usuarios - Admin - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="usuarios.html" class="active">Usuarios</a>
+        <a href="cursos.html">Cursos</a>
+        <a href="planes.html">Planes estudiantes</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="suscripciones.html">Suscripciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">ADMIN</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-title">Administracion</div>
+        <a href="usuarios.html" class="sidebar-link active"><span class="icon"><i data-lucide="users"></i></span> Usuarios</a>
+        <a href="roles.html" class="sidebar-link"><span class="icon"><i data-lucide="shield-check"></i></span> Roles y Permisos</a>
+        <a href="cursos.html" class="sidebar-link"><span class="icon"><i data-lucide="file-text"></i></span> Cursos Pendientes</a>
+        <a href="planes.html" class="sidebar-link"><span class="icon"><i data-lucide="wallet"></i></span> Planes estudiantes</a>
+        <a href="../finanzas/liquidaciones.html" class="sidebar-link"><span class="icon"><i data-lucide="landmark"></i></span> Liquidaciones</a>
+        <a href="reportes.html" class="sidebar-link"><span class="icon"><i data-lucide="trending-up"></i></span> Reportes</a>
+        <a href="suscripciones.html" class="sidebar-link"><span class="icon"><i data-lucide="credit-card"></i></span> Suscripciones</a>
+        <a href="configuracion.html" class="sidebar-link"><span class="icon"><i data-lucide="settings"></i></span> Configuracion</a>
+        <a href="perfil.html" class="sidebar-link"><span class="icon"><i data-lucide="user"></i></span> Mi Perfil</a>
+    </aside>
+
+    <main class="main-content">
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+        <h1 style="margin-bottom:1.5rem;">Gestionar Usuarios</h1>
+
+        <div style="display:flex;gap:1rem;margin-bottom:1.5rem;align-items:center;flex-wrap:wrap;">
+            <input type="text" id="busqueda" class="form-control" placeholder="Buscar por nombre o email..." style="max-width:320px;" oninput="renderizar()">
+            <select id="filtroRol" class="form-control" style="max-width:200px;" onchange="renderizar()">
+                <option value="">Todos los roles</option>
+                <option value="ESTUDIANTE">Estudiante</option>
+                <option value="AUTODIDACTA">Autodidacta</option>
+                <option value="DOCENTE">Docente</option>
+                <option value="ADMINISTRADOR">Administrador</option>
+                <option value="COLABORADOR_ACADEMICO">Colaborador academico</option>
+                <option value="EDITOR">Editor</option>
+                <option value="OPERADOR_FINANCIERO">Operador financiero</option>
+                <option value="APROBADOR_FINANCIERO">Aprobador financiero</option>
+                <option value="SOPORTE">Soporte</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.9rem;">
+                <input type="checkbox" id="filtroPendientes" onchange="renderizar()"> Solo docentes pendientes
+            </label>
+        </div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre</th>
+                                <th>Email</th>
+                                <th>Rol</th>
+                                <th>Estado</th>
+                                <th>Verificacion / Cuota</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaUsuarios">
+                            <tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-light);">Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuarioActual = requireAuth(['ADMINISTRADOR', 'SOPORTE']);
+const esAdminUsuarios = !!(usuarioActual && (usuarioActual.rol === 'ADMINISTRADOR'
+    || (Array.isArray(usuarioActual.roles) && usuarioActual.roles.indexOf('ADMINISTRADOR') !== -1)));
+if (usuarioActual) {
+    document.getElementById('userBadge').textContent = (usuarioActual.rol === 'ADMINISTRADOR' || (Array.isArray(usuarioActual.roles) && usuarioActual.roles.indexOf('ADMINISTRADOR') !== -1)) ? 'ADMIN' : (usuarioActual.rol || 'SOPORTE');
+    if (!esAdminUsuarios) {
+        document.querySelectorAll('.sidebar a').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (href.indexOf('usuarios.html') === -1 && href.indexOf('perfil.html') === -1) a.style.display = 'none';
+        });
+        document.querySelectorAll('.navbar-nav a').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (href.indexOf('dashboard.html') === -1 && href.indexOf('usuarios.html') === -1) a.style.display = 'none';
+        });
+        const titulo = document.querySelector('.main-content h1');
+        if (titulo) titulo.textContent = 'Consulta de Usuarios (Soporte)';
+    }
+}
+let todosLosUsuarios = [];
+cargarUsuarios();
+
+async function cargarUsuarios() {
+    try {
+        const usuarios = await API.listarUsuarios();
+        todosLosUsuarios = Array.isArray(usuarios) ? usuarios : [];
+        renderizar();
+    } catch (e) {
+        document.getElementById('tablaUsuarios').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--danger);">Error al cargar usuarios</td></tr>';
+    }
+}
+
+function renderizar() {
+    const texto = (document.getElementById('busqueda').value || '').toLowerCase();
+    const rol = document.getElementById('filtroRol').value;
+    const soloPend = document.getElementById('filtroPendientes') && document.getElementById('filtroPendientes').checked;
+    const arr = todosLosUsuarios.filter(u => {
+        const coincideTexto = (u.nombre || '').toLowerCase().includes(texto) || (u.email || '').toLowerCase().includes(texto);
+        const coincideRol = !rol || u.rol === rol;
+        const esPend = u.rol === 'DOCENTE' && (u.aprobadoDocente === false || u.activo === false);
+        return coincideTexto && coincideRol && (!soloPend || esPend);
+    });
+
+    const tbody = document.getElementById('tablaUsuarios');
+    if (arr.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;">No se encontraron usuarios</td></tr>';
+        return;
+    }
+    tbody.innerHTML = arr.map(u => {
+        const esDocentePend = u.rol === 'DOCENTE' && (u.aprobadoDocente === false || u.activo === false);
+        const puedeAprobar = esDocentePend && u.correoVerificado;
+        const verif = u.correoVerificado === false
+            ? '<span class="badge badge-warning">Sin verificar</span>'
+            : '<span class="badge badge-success">Verificado</span>';
+        let cuotaHtml = '<span style="color:var(--text-light)">—</span>';
+        if (u.rol === 'DOCENTE') {
+            const usoMB = u.usoBytes != null ? (u.usoBytes / 1048576).toFixed(1) : '?';
+            const cuotaMB = u.cuotaBytes != null ? Math.round(u.cuotaBytes / 1048576) : 2048;
+            cuotaHtml = `<span style="font-size:0.8rem;">${usoMB} / ${cuotaMB} MB</span>`;
+        }
+        return `
+        <tr>
+            <td>${u.id}</td>
+            <td><strong>${escapeHtml(u.nombre)}</strong></td>
+            <td>${escapeHtml(u.email)}</td>
+            <td><span class="badge badge-primary">${escapeHtml(u.rol)}</span>${esDocentePend ? ' <span class="badge badge-warning">Pendiente</span>' : ''}${Array.isArray(u.roles) && u.roles.length > 1 ? '<br><small style="color:var(--text-light);">' + u.roles.map(escapeHtml).join(', ') + '</small>' : ''}</td>
+            <td><span class="badge ${u.activo ? 'badge-success' : 'badge-danger'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
+            <td>${verif}<br>${cuotaHtml}</td>
+            <td style="white-space:nowrap;">
+                ${!esAdminUsuarios ? '<span class="badge">Solo lectura</span>' : `
+                ${puedeAprobar ? `<button class="btn btn-primary btn-sm" onclick="aprobarDocente(${u.id})">Aprobar</button>` : (esDocentePend ? '<span class="badge badge-warning">Esperando verificación de correo</span>' : '')}
+                ${u.activo
+                    ? `<button class="btn btn-outline btn-sm" onclick="cambiarEstado(${u.id}, false)">Desactivar</button>`
+                    : `<button class="btn btn-success btn-sm" onclick="cambiarEstado(${u.id}, true)">Activar</button>`}
+                ${u.rol === 'DOCENTE' ? `<button class="btn btn-outline btn-sm" onclick="editarCuota(${u.id}, ${u.cuotaBytes != null ? Math.round(u.cuotaBytes / 1048576) : 2048})">Cuota</button>` : ''}
+                <button class="btn btn-danger btn-sm" onclick="eliminarUsuario(${u.id})">Eliminar</button>`}
+            </td>
+        </tr>
+    `}).join('');
+}
+
+async function aprobarDocente(id) {
+    if (!(await preguntar('Aprobar a este docente? Podra iniciar sesion y crear cursos.'))) return;
+    try {
+        const res = await API.aprobarDocente(id);
+        if (res.mensaje) cargarUsuarios();
+        else alert(res.error || 'No se pudo aprobar');
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function editarCuota(id, actualMB) {
+    const v = prompt('Cuota en MB para el docente (0 - 102400):', actualMB);
+    if (v === null) return;
+    const mb = parseInt(v, 10);
+    if (isNaN(mb) || mb < 0 || mb > 102400) { alert('Valor invalido'); return; }
+    try {
+        const res = await API.actualizarCuota(id, mb);
+        if (res.mensaje) cargarUsuarios();
+        else alert(res.error || 'No se pudo actualizar');
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function cambiarEstado(id, activar) {
+    try {
+        const res = activar ? await API.activarUsuario(id) : await API.desactivarUsuario(id);
+        if (res.mensaje) cargarUsuarios();
+        else alert(res.error || 'No se pudo cambiar el estado');
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function eliminarUsuario(id) {
+    if (!(await preguntar('Estas seguro de eliminar este usuario?'))) return;
+    try {
+        const res = await API.eliminarUsuario(id);
+        if (res.mensaje) cargarUsuarios();
+        else alert(res.error || 'No se pudo eliminar');
+    } catch (e) {
+        alert('Error al eliminar');
+    }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

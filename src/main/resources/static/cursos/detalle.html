@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Detalle del Curso - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script type="text/javascript" src="https://checkout.wompi.co/widget.js"></script>
+    <style>
+        .modulo-section { margin-bottom: 1.5rem; }
+        .modulo-header { padding: 1rem; background: var(--primary); color: #fff; border-radius: 8px 8px 0 0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .modulo-body { border: 1px solid var(--border); border-top: none; border-radius: 0 0 8px 8px; }
+        .tema-row { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .tema-row:last-child { border-bottom: none; }
+        .tema-row:hover { background: var(--bg-secondary); }
+        .tema-completado { background: var(--success-light); border-left: 3px solid var(--success); }
+        .modulo-header.modulo-completado { background: linear-gradient(135deg, var(--success), var(--success)); }
+        .modal-content { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius); width: 90%; max-width: 700px; max-height: 80vh; overflow-y: auto; padding: 2rem; box-shadow: var(--shadow-pop); }
+        .modal-close { float: right; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-secondary); }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="lista.html">Cursos</a>
+        <a href="inscripciones.html">Mis Cursos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">Usuario</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div id="cursoDetalle">
+        <div class="empty-state">
+            <div class="icon"><i data-lucide="book-open"></i></div>
+            <h3>Cargando curso...</h3>
+        </div>
+    </div>
+</div>
+
+<div id="modalContainer"></div>
+
+<script src="../js/api.js"></script>
+<script src="../js/wompi.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const cursoId = params.get('id');
+const versionIdParam = params.get('versionId');
+const refParam = params.get('ref') || '';
+const usuario = requireAuth();
+let estaInscrito = false;
+let inscripcionId = null;
+let idCursoVersion = null;
+let temasCompletadosArr = [];
+let temasCompletadosSet = new Set();
+let resultadosPorEvaluacion = {};
+let totalTemasCurso = 0;
+let esDocente = false;
+let esAdmin = false;
+let esEstudiante = false;
+const temasPorId = new Map();
+
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+if (cursoId) cargarCurso();
+
+async function cargarCurso() {
+    try {
+        const curso = await API.buscarCurso(cursoId, versionIdParam);
+        const container = document.getElementById('cursoDetalle');
+        if (!curso || curso.error) {
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="x-circle"></i></div><h3>Curso no encontrado</h3><a href="lista.html" class="btn btn-primary" style="margin-top:1rem;">Volver a Cursos</a></div>';
+            return;
+        }
+
+        idCursoVersion = curso.idCursoVersion || cursoId;
+
+        esDocente = usuario && usuario.rol === 'DOCENTE' && usuario.id === curso.idDocente;
+        esAdmin = usuario && usuario.rol === 'ADMINISTRADOR';
+        esEstudiante = usuario && (usuario.rol === 'ESTUDIANTE' || usuario.rol === 'AUTODIDACTA');
+
+        if (esEstudiante) {
+            try {
+                const ins = await API.verificarInscripcion(usuario.id, idCursoVersion);
+                estaInscrito = ins.existe;
+                if (estaInscrito) {
+                    const inscripciones = await API.misInscripciones(usuario.id);
+                    if (Array.isArray(inscripciones)) {
+                        const found = inscripciones.find(i => i.idCursoVersion == idCursoVersion);
+                        if (found) {
+                            inscripcionId = found.id;
+                            const guardados = localStorage.getItem('temasCompletados_' + inscripcionId);
+                            temasCompletadosArr = guardados ? JSON.parse(guardados) : [];
+                            temasCompletadosArr.forEach(id => temasCompletadosSet.add(String(id)));
+                        }
+                    }
+                    try {
+                        const resultados = await API.listarResultadosPorEstudiante(usuario.id);
+                        if (Array.isArray(resultados)) {
+                            resultados.forEach(r => { resultadosPorEvaluacion[r.idEvaluacion] = r; });
+                        }
+                    } catch (e) {}
+                }
+            } catch (e) {}
+        }
+
+        const esNoAprobado = curso.estado !== 'APROBADO';
+        const esInactivo = curso.activo === false;
+
+        if ((esNoAprobado || esInactivo) && !esAdmin && !esDocente && !estaInscrito) {
+            const motivo = esNoAprobado
+                ? 'Este curso aun no ha sido aprobado por un administrador.'
+                : 'Este curso ha sido desactivado por el docente.';
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="ban"></i></div><h3>Curso no disponible</h3><p style="color:var(--text-light);">' + escapeHtml(motivo) + '</p><a href="lista.html" class="btn btn-primary" style="margin-top:1rem;">Volver a Cursos</a></div>';
+            return;
+        }
+
+        container.innerHTML = `
+            <button type="button" class="btn-volver" onclick="volverAtras('${esDocente ? 'mis-cursos.html' : 'lista.html'}')"><i data-lucide="arrow-left"></i> Volver a cursos</button>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:1rem;">
+                        <h1>${escapeHtml(curso.titulo)}</h1>
+                        ${(esDocente || esAdmin) ? `<span class="badge ${curso.estado === 'APROBADO' ? 'badge-success' : 'badge-warning'}">${curso.estado}</span>` : ''}
+                    </div>
+                    <p style="color:var(--text-light);margin-bottom:1rem;">${escapeHtml(curso.descripcion || 'Sin descripcion disponible.')}</p>
+                    <div style="display:flex;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;">
+                        <span class="badge badge-primary">${escapeHtml(curso.nivel || curso.nivelDificultad || 'Basico')}</span>
+                        <span class="badge ${Number(curso.precio || 0) > 0 ? 'badge-warning' : 'badge-success'}">${formatearPrecioCurso(curso.precio)}</span>
+                        ${esEstudiante && estaInscrito ? `<span class="badge badge-success" id="progresoBadge">Progreso: 0%</span>` : ''}
+                    </div>
+                    <div id="btnInscripcion"></div>
+                    ${esDocente ? `
+                        <div style="display:flex;gap:0.5rem;margin-top:1rem;">
+                            <a href="gestionar.html?id=${cursoId}" class="btn btn-primary">Gestionar Contenido</a>
+                            <a href="crear.html?editar=true&id=${cursoId}" class="btn btn-outline">Editar Curso</a>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+
+            <div id="seccionContenido"></div>
+        `;
+
+        if (esEstudiante) {
+            const btnContainer = document.getElementById('btnInscripcion');
+            if (estaInscrito) {
+                btnContainer.innerHTML = '<div style="display:flex;align-items:center;gap:1rem;"><span class="badge badge-success" style="font-size:1rem;padding:0.75rem 1.5rem;">Inscrito</span><a href="inscripciones.html" class="btn btn-outline btn-sm">Ver en Mis Cursos</a></div>';
+                await cargarContenidoReal();
+            } else {
+                const esCursoPago = Number(curso.precio || 0) > 0;
+                if (esCursoPago) {
+                    btnContainer.innerHTML = `
+                        <div style="padding:2rem;text-align:center;background:var(--bg-secondary);border-radius:8px;margin-top:1rem;">
+                            <div style="font-size:3rem;margin-bottom:1rem;"><i data-lucide="credit-card"></i></div>
+                            <h3>Curso de pago</h3>
+                            <p style="color:var(--text-light);margin-bottom:0.75rem;">Compra segura con Wompi (tarjeta, Nequi, PSE o Bancolombia). Al aprobarse el pago tendras acceso inmediato al contenido.</p>
+                            <p style="font-size:1.35rem;font-weight:700;color:var(--primary);margin-bottom:1.25rem;">${formatearPrecioCurso(curso.precio)}</p>
+                            <button id="btnComprarCurso" class="btn btn-primary btn-lg" onclick="comprarCurso()"><i data-lucide="shopping-cart"></i> Comprar curso con Wompi</button>
+                            ${refParam ? '<p style="color:var(--text-light);font-size:0.8rem;margin-top:0.75rem;">Referencia de venta directa aplicada.</p>' : ''}
+                        </div>
+                    `;
+                } else {
+                    btnContainer.innerHTML = `
+                        <div style="padding:2rem;text-align:center;background:var(--bg-secondary);border-radius:8px;margin-top:1rem;">
+                            <div style="font-size:3rem;margin-bottom:1rem;"><i data-lucide="lock"></i></div>
+                            <h3>Contenido bloqueado</h3>
+                            <p style="color:var(--text-light);margin-bottom:1.5rem;">Inscribete en este curso para acceder al contenido, evaluaciones y certificado.</p>
+                            <button class="btn btn-primary btn-lg" onclick="inscribirse()">Inscribirse en este Curso</button>
+                        </div>
+                    `;
+                }
+                document.getElementById('seccionContenido').innerHTML = '';
+            }
+        } else {
+            await cargarContenidoReal();
+        }
+    } catch (e) {
+        document.getElementById('cursoDetalle').innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar el curso</h3></div>';
+    }
+}
+
+async function cargarContenidoReal() {
+    const section = document.getElementById('seccionContenido');
+    let modulosHtml = '<div class="empty-state" style="padding:2rem;"><div class="icon"><i data-lucide="file-text"></i></div><h3>Este curso aun no tiene contenido</h3><p style="color:var(--text-light);">El docente esta preparando los modulos y temas.</p></div>';
+
+    try {
+        const modulos = await API.listarModulos(idCursoVersion);
+        const modulosArr = Array.isArray(modulos) ? modulos : [];
+        totalTemasCurso = 0;
+
+        if (modulosArr.length > 0) {
+            modulosHtml = '';
+            for (const m of modulosArr) {
+                const temas = await API.listarTemas(m.id);
+                const temasArr = Array.isArray(temas) ? temas : [];
+                temasArr.forEach(t => temasPorId.set(String(t.id), t));
+                totalTemasCurso += temasArr.length;
+
+                let filasHtml = '';
+                let temasCompletadosModulo = 0;
+
+                if (temasArr.length === 0) {
+                    filasHtml = '<p style="padding:1rem;color:var(--text-light);font-size:0.9rem;">Contenido pendiente</p>';
+                }
+
+                for (const t of temasArr) {
+                    let evaluacionesTema = [];
+                    try {
+                        const evals = await API.listarEvaluaciones(t.id);
+                        if (Array.isArray(evals)) evaluacionesTema = evals;
+                    } catch (e) {}
+
+                    const evaluacionHecha = evaluacionesTema.find(ev => resultadosPorEvaluacion[ev.id]);
+                    const aprobadoPorEval = evaluacionesTema.some(ev => {
+                        const r = resultadosPorEvaluacion[ev.id];
+                        return r && r.estado === 'APROBADO';
+                    });
+                    const completado = temasCompletadosSet.has(String(t.id)) || aprobadoPorEval;
+                    if (completado) {
+                        temasCompletadosSet.add(String(t.id));
+                        temasCompletadosModulo++;
+                    }
+
+                    const botonVer = `<button class="btn btn-outline btn-sm" data-tema-id="${t.id}" onclick="verTemaPorId(this.dataset.temaId)" style="margin-right:0.5rem;">Ver Tema</button>`;
+                    let botonesHtml = '';
+                    if (estaInscrito) {
+                        const badgeCompletado = completado ? '<span class="badge badge-success" style="margin-right:0.5rem;"><i data-lucide="check"></i> Completado</span>' : '';
+                        let botonEvaluacion = '';
+                        if (evaluacionHecha) {
+                            botonEvaluacion = `<a href="../evaluaciones/revision.html?resultadoId=${resultadosPorEvaluacion[evaluacionHecha.id].id}" class="btn btn-primary btn-sm">Ver mi evaluacion</a>`;
+                        } else if (evaluacionesTema.length > 0) {
+                            const ev = evaluacionesTema[0];
+                            const urlRealizar = `../evaluaciones/realizar.html?id=${ev.id}&idTema=${t.id}&idInscripcion=${inscripcionId}&totalTemas=${totalTemasCurso}`;
+                            const urlOral = `../estudiante/evaluacion-oral.html?id=${ev.id}&idTema=${t.id}&idInscripcion=${inscripcionId}&totalTemas=${totalTemasCurso}`;
+                            botonEvaluacion = ((ev.tipo || '').toUpperCase() === 'ORAL')
+                                ? `<a href="${urlOral}" class="btn btn-primary btn-sm">Evaluar</a>`
+                                : `<a href="${urlRealizar}" class="btn btn-primary btn-sm">Evaluar</a>`;
+                        }
+                        botonesHtml = badgeCompletado + botonVer + botonEvaluacion;
+                    } else {
+                        botonesHtml = botonVer + (evaluacionesTema.length > 0 ? `<span class="badge badge-primary">${evaluacionesTema.length} evaluacion(es)</span>` : '<span class="badge">Sin evaluacion</span>');
+                    }
+
+                    filasHtml += `
+                        <div class="tema-row ${completado ? 'tema-completado' : ''}" id="tema-${t.id}">
+                            <div style="flex:1;">
+                                <strong>${t.orden}. ${escapeHtml(t.titulo)}</strong>
+                                <p style="color:var(--text-light);font-size:0.8rem;margin:0.25rem 0 0 0;">${t.contenido ? escapeHtml(t.contenido.substring(0, 100)) + '...' : 'Sin contenido'}</p>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:0.5rem;">
+                                ${botonesHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const moduloCompleto = temasArr.length > 0 && temasCompletadosModulo === temasArr.length;
+                modulosHtml += `
+                    <div class="modulo-section">
+                        <div class="modulo-header ${moduloCompleto ? 'modulo-completado' : ''}" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+                            <strong>${moduloCompleto ? '<i data-lucide="check"></i> ' : ''}Modulo ${m.orden}: ${escapeHtml(m.titulo)}</strong>
+                            <span>${moduloCompleto ? 'Completado' : temasArr.length + ' tema(s)'}</span>
+                        </div>
+                        <div class="modulo-body">
+                            ${filasHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+    } catch (e) {}
+
+    section.innerHTML = `<h2 style="margin-bottom:1rem;">Contenido del Curso</h2>${modulosHtml}`;
+
+    if (estaInscrito && inscripcionId) {
+        const porcentaje = totalTemasCurso > 0 ? Math.round((temasCompletadosSet.size * 100) / totalTemasCurso) : 0;
+        const badge = document.getElementById('progresoBadge');
+        if (badge) badge.textContent = `Progreso: ${porcentaje}%`;
+
+        if (porcentaje >= 100) {
+            const bannerHtml = `
+                <div style="background:var(--success-light);border:1px solid var(--success);border-radius:12px;padding:2rem;margin-top:1.5rem;text-align:center;">
+                    <div style="font-size:4rem;margin-bottom:0.5rem;"><i data-lucide="trophy"></i></div>
+                    <h2 style="color:var(--success);margin-bottom:0.5rem;">Curso Completado!</h2>
+                    <p style="color:var(--text-light);margin-bottom:1.5rem;">Felicidades, has completado todos los temas de este curso.</p>
+                    <div class="acciones">
+                        <button class="btn btn-primary" onclick="descargarCertificado()">Descargar Certificado PDF</button>
+                        <a href="../certificados.html" class="btn btn-outline">Ver Mis Certificados</a>
+                    </div>
+                </div>
+            `;
+            section.innerHTML += bannerHtml;
+        }
+    }
+}
+
+function verTemaPorId(id) {
+    const tema = temasPorId.get(String(id));
+    if (tema) verTema(tema);
+}
+
+async function verTema(tema) {
+    let recursosHtml = '';
+    try {
+        const recursos = await API.listarRecursos(tema.id);
+        const arr = Array.isArray(recursos) ? recursos : [];
+        if (arr.length > 0) {
+            recursosHtml = `
+                <h3 style="margin:1.5rem 0 0.5rem 0;">Recursos del Tema</h3>
+                <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                    ${arr.map(r => {
+                        const iconos = { 'PDF': '<i data-lucide="file-text"></i>', 'VIDEO': '<i data-lucide="video"></i>', 'AUDIO': '<i data-lucide="headphones"></i>', 'OTRO': '<i data-lucide="paperclip"></i>' };
+                        const icono = iconos[r.tipo] || '<i data-lucide="paperclip"></i>';
+                        const nombre = r.nombre || (r.url ? r.url.split('/').pop() : 'Recurso');
+                        return `
+                            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem;border:1px solid var(--border);border-radius:8px;">
+                                <div>
+                                    <span style="font-size:1.2rem;">${icono}</span>
+                                    <strong style="margin-left:0.5rem;">${escapeHtml(nombre)}</strong>
+                                    <p style="color:var(--text-light);font-size:0.75rem;margin:0;">${escapeHtml(r.tipo)}${r.formato ? ' - ' + escapeHtml(r.formato) : ''}</p>
+                                </div>
+                                <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Abrir</a>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+    } catch (e) {}
+
+    let evaluacionesHtml = '';
+    try {
+        const evals = await API.listarEvaluaciones(tema.id);
+        const arrE = Array.isArray(evals) ? evals : [];
+
+        // El admin y el docente dueno ven todo. El estudiante solo ve la respuesta
+        // correcta de las evaluaciones que ya realizo.
+        const puedeVerTodo = esAdmin || esDocente;
+
+        if (arrE.length > 0) {
+            evaluacionesHtml = `<h3 style="margin:1.5rem 0 0.5rem 0;">Evaluaciones del Tema</h3>`;
+            for (const ev of arrE) {
+                const resultadoEv = resultadosPorEvaluacion[ev.id];
+                const mostrarRespuesta = puedeVerTodo || !!resultadoEv;
+                let preguntasHtml = '';
+                try {
+                    const preguntas = await API.listarPreguntas(ev.id, mostrarRespuesta);
+                    const arrP = Array.isArray(preguntas) ? preguntas : [];
+                    if (arrP.length > 0) {
+                        preguntasHtml = `
+                            <ol style="margin:0.5rem 0 0 1.25rem;font-size:0.85rem;">
+                                ${arrP.map(p => `
+                                    <li style="margin-bottom:0.5rem;">
+                                        ${escapeHtml(p.enunciado)}
+                                        <span style="color:var(--text-light);font-size:0.75rem;display:block;">
+                                            Opciones: ${Array.isArray(p.opciones) ? escapeHtml(p.opciones.join(' | ')) : escapeHtml(p.opciones || '-')}
+                                            ${mostrarRespuesta && p.respuestaCorrecta
+                                                ? ` &middot; Correcta: <strong>${escapeHtml(p.respuestaCorrecta)}</strong>`
+                                                : ' &middot; <em style="color:var(--warning);">Respuesta oculta hasta realizar la evaluacion</em>'}
+                                        </span>
+                                    </li>
+                                `).join('')}
+                            </ol>
+                        `;
+                    }
+                } catch (e) {}
+                evaluacionesHtml += `
+                    <div style="border:1px solid var(--border);border-radius:8px;padding:0.75rem;margin-bottom:0.5rem;">
+                        <span class="badge badge-primary">${escapeHtml(ev.tipo)}</span>
+                        <strong style="margin-left:0.5rem;">${escapeHtml(ev.instrucciones || 'Sin instrucciones')}</strong>
+                        ${preguntasHtml}
+                        ${resultadoEv ? `<a href="../evaluaciones/revision.html?resultadoId=${resultadoEv.id}" class="btn btn-primary btn-sm" style="margin-top:0.5rem;">Ver mi evaluacion</a>` : ''}
+                    </div>
+                `;
+            }
+        } else {
+            evaluacionesHtml = `<p style="color:var(--text-light);font-size:0.85rem;margin-top:1rem;">Este tema no tiene evaluaciones.</p>`;
+        }
+    } catch (e) {}
+
+    const modal = document.getElementById('modalContainer');
+    modal.innerHTML = `
+        <div class="modal-overlay active" onclick="if(event.target===this)cerrarModal()">
+            <div class="modal-content">
+                <button class="modal-close" onclick="cerrarModal()" aria-label="Cerrar">&times;</button>
+                <h2 style="margin-bottom:1rem;">${escapeHtml(tema.titulo)}</h2>
+                <div style="margin-bottom:1rem;">
+                    <span class="badge badge-primary">Tema ${tema.orden}</span>
+                </div>
+                <div style="line-height:1.8;color:var(--text);">
+                    ${tema.contenido ? escapeHtml(tema.contenido).replace(/\n/g, '<br>') : 'Sin contenido disponible.'}
+                </div>
+                ${recursosHtml}
+                ${evaluacionesHtml}
+                <div style="margin-top:1.5rem;text-align:center;">
+                    <button class="btn btn-primary" onclick="cerrarModal()">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function cerrarModal() {
+    document.getElementById('modalContainer').innerHTML = '';
+}
+
+async function comprarCurso() {
+    if (!usuario) { window.location.href = '../login.html'; return; }
+    if (typeof WompiHelper === 'undefined') {
+        alert('No se pudo cargar el widget de Wompi. Revisa tu conexion e intenta de nuevo.');
+        return;
+    }
+    const btn = document.getElementById('btnComprarCurso');
+    if (btn) { btn.disabled = true; btn.textContent = 'Preparando pago...'; }
+    try {
+        const orden = await API.crearOrden(cursoId, idCursoVersion, refParam);
+        if (!orden || orden.error) {
+            alert((orden && orden.error) || 'No se pudo iniciar la compra');
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="shopping-cart"></i> Comprar curso con Wompi'; if (window.refrescarIconos) window.refrescarIconos(); }
+            return;
+        }
+        try {
+            localStorage.setItem('wompi_pendiente_orden', JSON.stringify({
+                idOrden: orden.idOrden,
+                referencia: orden.referencia,
+                monto: orden.monto,
+                titulo: orden.descripcion || '',
+                cursoId: Number(cursoId),
+                idCursoVersion: idCursoVersion,
+                ts: Date.now()
+            }));
+        } catch (e) {}
+        WompiHelper.abrirCheckout({
+            amountInCents: orden.montoCentavos,
+            referencia: orden.referencia,
+            firma: orden.firma,
+            publicKey: orden.publicKey,
+            currency: orden.moneda || 'COP',
+            redirectUrl: window.location.origin + '/MiCurosSof/pago-curso-exitoso.html',
+            usuario: usuario ? { email: usuario.email, nombre: usuario.nombre } : null,
+            onSuccess: function (tx) {
+                const env = (orden.entorno === 'PRODUCCION') ? 'prod' : 'test';
+                window.location.href = '../pago-curso-exitoso.html?id=' + encodeURIComponent(tx.id) + '&env=' + env;
+            },
+            onError: function (result) {
+                const msg = (result && result.transaction) ? result.transaction.status_message : 'Pago cancelado o fallido';
+                alert('Pago no completado: ' + msg);
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="shopping-cart"></i> Comprar curso con Wompi'; if (window.refrescarIconos) window.refrescarIconos(); }
+            }
+        });
+    } catch (e) {
+        alert(e && e.message ? e.message : 'Error al iniciar el pago con Wompi');
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="shopping-cart"></i> Comprar curso con Wompi'; if (window.refrescarIconos) window.refrescarIconos(); }
+    }
+}
+
+async function inscribirse() {
+    if (!usuario) { window.location.href = '../login.html'; return; }
+    try {
+        const res = await API.inscribir(usuario.id, idCursoVersion);
+        if (res.mensaje) {
+            estaInscrito = true;
+            inscripcionId = res.id;
+            temasCompletadosArr = [];
+            temasCompletadosSet = new Set();
+            const btnContainer = document.getElementById('btnInscripcion');
+            btnContainer.innerHTML = '<div style="display:flex;align-items:center;gap:1rem;"><span class="badge badge-success" style="font-size:1rem;padding:0.75rem 1.5rem;">Inscrito exitosamente!</span><a href="inscripciones.html" class="btn btn-outline btn-sm">Ver en Mis Cursos</a></div>';
+            await cargarContenidoReal();
+        } else {
+            alert(res.error || 'Error al inscribirse');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+
+async function descargarCertificado() {
+    if (!usuario || !idCursoVersion) return;
+    try {
+        const genRes = await fetch('/MiCurosSof/api/certificados', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: `accion=generar&estudianteId=${usuario.id}&idCursoVersion=${idCursoVersion}`
+        });
+        const genData = await genRes.json();
+        if (genData.error) {
+            alert(genData.error);
+            return;
+        }
+        descargarPdf(`/MiCurosSof/api/certificados?idCursoVersion=${idCursoVersion}&estudianteId=${usuario.id}`, 'certificado.pdf');
+    } catch (e) {
+        alert('Error al descargar certificado');
+    }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

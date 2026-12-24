@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Reportes - Docente - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="../cursos/mis-cursos.html">Mis Cursos</a>
+        <a href="../cursos/estudiantes.html">Estudiantes</a>
+        <a href="reportes.html" class="active">Reportes</a>
+        <a href="revision-oral.html">Revision Oral</a>
+        <a href="perfil.html">Mi Perfil</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <h1 style="margin-bottom:0.5rem;">Reportes de Desempeno</h1>
+    <p style="color:var(--text-light);margin-bottom:1.5rem;">Consulta los reportes generados para tus cursos</p>
+
+    <div id="mensaje" class="alert" style="display:none;"></div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Curso</th>
+                            <th>Version</th>
+                            <th>Periodo</th>
+                            <th>Promedio</th>
+                            <th>Inscripciones</th>
+                            <th>Fecha</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaReportes">
+                        <tr><td colspan="8" style="text-align:center;padding:2rem;color:var(--text-light);">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalResumen">
+    <div class="modal">
+        <div class="modal-header">
+            <span>Resumen del Reporte</span>
+            <button class="close-btn" onclick="document.getElementById('modalResumen').classList.remove('active')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+            <pre id="resumenTexto" style="white-space:pre-wrap;font-family:inherit;margin:0;"></pre>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-primary btn-sm" onclick="document.getElementById('modalResumen').classList.remove('active')">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth('DOCENTE');
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+cargarReportes();
+
+async function cargarReportes() {
+    try {
+        const reportes = await API.misReportesDocente(usuario.id);
+        const arr = Array.isArray(reportes) ? reportes : [];
+        const tbody = document.getElementById('tablaReportes');
+        if (arr.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:2rem;">Aun no hay reportes de tus cursos. El administrador los genera.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = arr.map(r => `
+            <tr>
+                <td>${r.id}</td>
+                <td>${escapeHtml(r.tituloCurso || 'Curso #' + r.idCursoVersion)}</td>
+                <td>v${r.numeroVersion || 1}</td>
+                <td>${escapeHtml(r.periodo)}</td>
+                <td><strong>${r.promedio}</strong></td>
+                <td>${r.totalInscripciones}</td>
+                <td>${r.fecha ? formatDate(r.fecha) : '-'}</td>
+                <td>
+                    <button class="btn btn-outline btn-sm" onclick="verResumen(${r.id})">Ver resumen</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (e) {
+        document.getElementById('tablaReportes').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger);">Error al cargar reportes</td></tr>';
+    }
+}
+
+async function verResumen(id) {
+    try {
+        const res = await API.obtenerResumenReporteDocente(id);
+        document.getElementById('resumenTexto').textContent = res.resumen || 'Sin resumen';
+        document.getElementById('modalResumen').classList.add('active');
+    } catch (e) { alert('Error al obtener resumen'); }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Configuracion del Sistema - Admin - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="cursos.html">Cursos</a>
+        <a href="planes.html">Planes estudiantes</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="suscripciones.html">Suscripciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge">ADMIN</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-title">Administracion</div>
+        <a href="usuarios.html" class="sidebar-link"><span class="icon"><i data-lucide="users"></i></span> Usuarios</a>
+        <a href="roles.html" class="sidebar-link"><span class="icon"><i data-lucide="shield-check"></i></span> Roles y Permisos</a>
+        <a href="cursos.html" class="sidebar-link"><span class="icon"><i data-lucide="file-text"></i></span> Cursos Pendientes</a>
+        <a href="planes.html" class="sidebar-link"><span class="icon"><i data-lucide="wallet"></i></span> Planes estudiantes</a>
+        <a href="../finanzas/liquidaciones.html" class="sidebar-link"><span class="icon"><i data-lucide="landmark"></i></span> Liquidaciones</a>
+        <a href="reportes.html" class="sidebar-link"><span class="icon"><i data-lucide="trending-up"></i></span> Reportes</a>
+        <a href="suscripciones.html" class="sidebar-link"><span class="icon"><i data-lucide="credit-card"></i></span> Suscripciones</a>
+        <a href="configuracion.html" class="sidebar-link active"><span class="icon"><i data-lucide="settings"></i></span> Configuracion</a>
+        <a href="perfil.html" class="sidebar-link"><span class="icon"><i data-lucide="user"></i></span> Mi Perfil</a>
+    </aside>
+
+    <main class="main-content">
+        <button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+        <h1 style="margin-bottom:1.5rem;">Configuracion del Sistema</h1>
+
+        <div id="mensaje" class="alert" style="display:none;"></div>
+
+        <div class="card" style="max-width:720px;">
+            <div class="card-body">
+                <form id="configForm">
+                    <div class="form-group">
+                        <label>Proveedor de IA</label>
+                        <select id="proveedorIA" class="form-control">
+                            <option value="openai">OpenAI</option>
+                            <option value="gemini">Google Gemini</option>
+                            <option value="anthropic">Anthropic Claude</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Modelo de IA</label>
+                        <input type="text" id="modeloIA" class="form-control" placeholder="Ej: gemini-3.8-live">
+                        <small style="color:var(--text-light);font-size:0.78rem;">Para evaluaciones orales de voz a voz usa un modelo Live (ej: <strong>gemini-3.8-live</strong>).</small>
+                    </div>
+                    <div class="form-group">
+                        <label>API Key de IA</label>
+                        <input type="password" id="apiKeyIA" class="form-control" placeholder="Pega aqui la API key del proveedor" autocomplete="off">
+                        <small id="apiKeyAyuda" style="color:var(--text-light);font-size:0.78rem;">Se usa para las evaluaciones orales con IA (voz a voz).</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Umbral de aprobacion por defecto (%)</label>
+                        <input type="number" id="umbralPorDefecto" class="form-control" min="0" max="100" step="1" value="60">
+                    </div>
+                    <div class="form-group">
+                        <label>Duracion maxima evaluacion oral (segundos)</label>
+                        <input type="number" id="duracionMaximaOral" class="form-control" min="30" step="30" value="300">
+                    </div>
+                    <div style="display:flex;gap:0.75rem;">
+                        <button type="submit" class="btn btn-primary">Guardar Configuracion</button>
+                        <a href="#" onclick="event.preventDefault(); volverAtras('../dashboard.html')" class="btn btn-outline">Cancelar</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card" style="max-width:720px;margin-top:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-top:0;">Pagos - Wompi</h2>
+                <p style="color:var(--text-light);font-size:0.88rem;">La URL base se selecciona automaticamente segun la public key: <code>pub_test_</code> usa Sandbox y <code>pub_prod_</code> usa Produccion.</p>
+                <p id="wompiEntorno" style="font-weight:700;color:var(--primary-dark);"></p>
+                <form id="wompiForm">
+                    <div class="form-group">
+                        <label>Public key</label>
+                        <input type="text" id="wompiPublicKey" class="form-control" placeholder="pub_test_... o pub_prod_..." autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>Private key</label>
+                        <input type="password" id="wompiPrivateKey" class="form-control" placeholder="Dejar en blanco para conservar la actual" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>Integrity secret</label>
+                        <input type="password" id="wompiIntegritySecret" class="form-control" placeholder="Dejar en blanco para conservar la actual" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>Events secret</label>
+                        <input type="password" id="wompiEventsSecret" class="form-control" placeholder="Dejar en blanco para conservar la actual" autocomplete="off">
+                        <small style="color:var(--text-light);font-size:0.78rem;">Se guarda cifrado para futuras validaciones de eventos.</small>
+                    </div>
+                    <div style="display:flex;gap:0.75rem;">
+                        <button type="submit" class="btn btn-primary">Guardar Wompi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card" style="max-width:720px;margin-top:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-top:0;">Seguridad - Secretos</h2>
+                <p style="color:var(--text-light);font-size:0.88rem;">Cifra los secretos heredados en texto plano a AES-GCM (JAVA-002).</p>
+                <p id="secretosInfo" style="font-size:0.88rem;"></p>
+                <div style="display:flex;gap:0.75rem;">
+                    <button class="btn btn-outline" onclick="verSecretos()">Verificar pendientes</button>
+                    <button class="btn btn-primary" onclick="migrarSecretosUI()">Migrar secretos</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+requireAuth('ADMINISTRADOR');
+cargarConfiguracion();
+cargarWompi();
+
+async function cargarConfiguracion() {
+    try {
+        const c = await API.obtenerConfiguracionSistema();
+        if (c && !c.error) {
+            document.getElementById('proveedorIA').value = c.proveedorIA || 'openai';
+            document.getElementById('modeloIA').value = c.modeloIA || '';
+            document.getElementById('apiKeyIA').value = '';
+            document.getElementById('apiKeyIA').placeholder = c.apiKeyIAConfigurada
+                ? 'Configurada. Dejar en blanco para conservar la actual'
+                : 'Pega aqui la API key del proveedor';
+            document.getElementById('apiKeyAyuda').textContent = c.apiKeyIAConfigurada
+                ? 'La API key ya esta configurada y cifrada. Deja el campo vacio para conservarla.'
+                : 'Se usa para las evaluaciones orales con IA (voz a voz).';
+            document.getElementById('umbralPorDefecto').value = c.umbralPorDefecto != null ? c.umbralPorDefecto : 60;
+            document.getElementById('duracionMaximaOral').value = c.duracionMaximaOral != null ? c.duracionMaximaOral : 300;
+        }
+    } catch (e) {
+        mostrarMensaje('Error al cargar la configuracion', 'danger');
+    }
+}
+
+async function cargarWompi() {
+    try {
+        const c = await API.obtenerConfiguracionPagos();
+        if (c && !c.error) {
+            document.getElementById('wompiPublicKey').value = c.publicKey || '';
+            document.getElementById('wompiPrivateKey').value = '';
+            document.getElementById('wompiIntegritySecret').value = '';
+            document.getElementById('wompiEventsSecret').value = '';
+            document.getElementById('wompiPrivateKey').placeholder = c.privateKeyConfigurada
+                ? 'Configurada. Dejar en blanco para conservar'
+                : 'Private key de Wompi';
+            document.getElementById('wompiIntegritySecret').placeholder = c.integritySecretConfigurada
+                ? 'Configurado. Dejar en blanco para conservar'
+                : 'Integrity secret de Wompi';
+            document.getElementById('wompiEventsSecret').placeholder = c.eventsSecretConfigurada
+                ? 'Configurado. Dejar en blanco para conservar'
+                : 'Events secret de Wompi';
+            const entorno = c.entorno || 'DESCONOCIDO';
+            document.getElementById('wompiEntorno').textContent = entorno === 'DESCONOCIDO'
+                ? 'Entorno detectado: sin configurar'
+                : 'Entorno detectado: ' + (entorno === 'PRODUCCION' ? 'Produccion' : 'Sandbox');
+        }
+    } catch (e) {
+        mostrarMensaje('Error al cargar la configuracion de Wompi', 'danger');
+    }
+}
+
+document.getElementById('wompiForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {
+        publicKey: document.getElementById('wompiPublicKey').value.trim(),
+        privateKey: document.getElementById('wompiPrivateKey').value.trim(),
+        integritySecret: document.getElementById('wompiIntegritySecret').value.trim(),
+        eventsSecret: document.getElementById('wompiEventsSecret').value.trim()
+    };
+    try {
+        const res = await API.actualizarConfiguracionPagos(data);
+        if (res.mensaje) {
+            mostrarMensaje('Configuracion de Wompi guardada', 'success');
+            await cargarWompi();
+        } else {
+            mostrarMensaje(res.error || 'No se pudo guardar Wompi', 'danger');
+        }
+    } catch (e) {
+        mostrarMensaje('Error de conexion al guardar Wompi', 'danger');
+    }
+});
+
+document.getElementById('configForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {
+        proveedorIA: document.getElementById('proveedorIA').value,
+        modeloIA: document.getElementById('modeloIA').value.trim(),
+        apiKeyIA: document.getElementById('apiKeyIA').value.trim() || '********',
+        umbralPorDefecto: document.getElementById('umbralPorDefecto').value,
+        duracionMaximaOral: document.getElementById('duracionMaximaOral').value
+    };
+    try {
+        const res = await API.actualizarConfiguracionSistema(data);
+        if (res.mensaje) {
+            mostrarMensaje('Configuracion guardada correctamente', 'success');
+        } else {
+            mostrarMensaje(res.error || 'No se pudo guardar', 'danger');
+        }
+    } catch (e) {
+        mostrarMensaje('Error de conexion', 'danger');
+    }
+});
+
+function mostrarMensaje(texto, tipo) {
+    window.avisar(texto, tipo || 'danger');
+}
+
+async function verSecretos() {
+    try {
+        const r = await API.secretosPendientes();
+        document.getElementById('secretosInfo').textContent =
+            (r.pendientes || 0) === 0 ? 'Sin secretos en texto plano.' : (r.pendientes + ' valor(es) en texto plano.');
+    } catch (e) { mostrarMensaje('Error al verificar secretos', 'danger'); }
+}
+
+async function migrarSecretosUI() {
+    if (!(await preguntar('Cifrar los secretos en texto plano?'))) return;
+    try {
+        const r = await API.migrarSecretos();
+        mostrarMensaje(r.mensaje ? (r.mensaje + ' Total: ' + r.total) : (r.error || 'No se pudo migrar'), r.mensaje ? 'success' : 'danger');
+        verSecretos();
+    } catch (e) { mostrarMensaje('Error de conexion', 'danger'); }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

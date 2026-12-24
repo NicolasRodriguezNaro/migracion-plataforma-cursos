@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Gestionar Curso - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .wizard-steps { display:flex; justify-content:center; gap:0; margin-bottom:2rem; }
+        .wizard-step { display:flex; align-items:center; gap:0.5rem; padding:0.75rem 1.25rem; background:var(--surface); border:2px solid var(--border); border-radius:var(--radius-sm); font-size:0.85rem; font-weight:500; color:var(--text-light); }
+        .wizard-step.active { border-color:var(--primary); color:var(--primary); background:var(--primary-light); }
+        .wizard-step.done { border-color:var(--success); color:var(--success); background:var(--success-light); }
+        .wizard-step .step-num { width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; background:var(--border); color:var(--text-light); }
+        .wizard-step.active .step-num { background:var(--primary); color:#fff; }
+        .wizard-step.done .step-num { background:var(--success); color:#fff; }
+        .wizard-arrow { display:flex; align-items:center; color:var(--border); font-size:1.2rem; margin:0 0.25rem; }
+        .modulo-card { border-left: 4px solid var(--primary); margin-bottom: 1rem; }
+        .tema-item { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+        .tema-item:last-child { border-bottom: none; }
+        .sub-items { padding-left: 1.5rem; background: var(--bg-secondary); }
+        .btn-add-sm { font-size: 0.8rem; padding: 0.3rem 0.6rem; }
+        .stats-bar { display:flex; gap:2rem; padding:1rem 1.5rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:1.5rem; }
+        .stat-item { text-align:center; }
+        .stat-item .stat-value { font-size:1.5rem; font-weight:700; color:var(--primary); }
+        .stat-item .stat-label { font-size:0.75rem; color:var(--text-light); }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="mis-cursos.html">Mis Cursos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div id="headerCurso"></div>
+
+    <!-- Wizard de pasos -->
+    <div class="wizard-steps" id="wizardSteps">
+        <div class="wizard-step done"><span class="step-num">1</span> Curso Creado</div>
+        <div class="wizard-arrow"><i data-lucide="arrow-right"></i></div>
+        <div class="wizard-step active"><span class="step-num">2</span> Modulos</div>
+        <div class="wizard-arrow"><i data-lucide="arrow-right"></i></div>
+        <div class="wizard-step"><span class="step-num">3</span> Temas</div>
+        <div class="wizard-arrow"><i data-lucide="arrow-right"></i></div>
+        <div class="wizard-step"><span class="step-num">4</span> Contenido</div>
+        <div class="wizard-arrow"><i data-lucide="arrow-right"></i></div>
+        <div class="wizard-step"><span class="step-num">5</span> Evaluaciones</div>
+    </div>
+
+    <!-- Estadisticas -->
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-item"><div class="stat-value" id="statModulos">0</div><div class="stat-label">Modulos</div></div>
+        <div class="stat-item"><div class="stat-value" id="statTemas">0</div><div class="stat-label">Temas</div></div>
+        <div class="stat-item"><div class="stat-value" id="statRecursos">0</div><div class="stat-label">Archivos</div></div>
+        <div class="stat-item"><div class="stat-value" id="statEvals">0</div><div class="stat-label">Evaluaciones</div></div>
+    </div>
+
+    <div style="display:flex;gap:1rem;margin-bottom:1.5rem;">
+        <button class="btn btn-primary" id="btnNuevoModulo" onclick="mostrarFormModulo()">+ Nuevo Modulo</button>
+    </div>
+
+    <div id="formModulo" style="display:none;margin-bottom:1.5rem;">
+        <div class="card">
+            <div class="card-body">
+                <h3 style="margin-bottom:1rem;">Crear Modulo</h3>
+                <div class="form-group">
+                    <label>Titulo del Modulo</label>
+                    <input type="text" id="moduloTitulo" class="form-control" placeholder="Ej: Introduccion a Python">
+                </div>
+                <div class="form-group">
+                    <label>Orden</label>
+                    <input type="number" id="moduloOrden" class="form-control" value="1" min="1">
+                </div>
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-primary btn-sm" onclick="guardarModulo()">Guardar</button>
+                    <button class="btn btn-outline btn-sm" onclick="ocultarFormModulo()">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="formEditarModulo" style="display:none;margin-bottom:1.5rem;">
+        <div class="card">
+            <div class="card-body">
+                <h3 style="margin-bottom:1rem;">Editar Modulo</h3>
+                <div class="form-group">
+                    <label>Titulo del Modulo</label>
+                    <input type="text" id="editarModuloTitulo" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Orden</label>
+                    <input type="number" id="editarModuloOrden" class="form-control" min="1">
+                </div>
+                <input type="hidden" id="editarModuloId">
+                <input type="hidden" id="editarModuloCursoId">
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-primary btn-sm" onclick="guardarEditarModulo()">Guardar Cambios</button>
+                    <button class="btn btn-outline btn-sm" onclick="ocultarFormEditarModulo()">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="formTema" style="display:none;margin-bottom:1.5rem;">
+        <div class="card">
+            <div class="card-body">
+                <h3 style="margin-bottom:1rem;">Crear Tema</h3>
+                <div class="form-group">
+                    <label>Titulo del Tema</label>
+                    <input type="text" id="temaTitulo" class="form-control" placeholder="Ej: Variables y tipos de datos">
+                </div>
+                <div class="form-group">
+                    <label>Contenido (texto)</label>
+                    <textarea id="temaContenido" class="form-control" rows="4" placeholder="Escribe el contenido del tema aqui..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Orden</label>
+                    <input type="number" id="temaOrden" class="form-control" value="1" min="1">
+                </div>
+                <input type="hidden" id="temaModuloId">
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-primary btn-sm" onclick="guardarTema()">Guardar</button>
+                    <button class="btn btn-outline btn-sm" onclick="ocultarFormTema()">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="listaModulos">
+        <div class="empty-state">
+            <div class="icon"><i data-lucide="file-text"></i></div>
+            <h3>Cargando modulos...</h3>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const cursoId = params.get('id');
+const usuario = requireAuth(['DOCENTE', 'COLABORADOR_ACADEMICO']);
+const esColaborador = !!(usuario && (usuario.rol === 'COLABORADOR_ACADEMICO'
+    || (Array.isArray(usuario.roles) && usuario.roles.indexOf('COLABORADOR_ACADEMICO') !== -1)));
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol || 'DOCENTE';
+
+let versionId = null;
+let versionActual = null;
+let soloLectura = false;
+
+if (cursoId) cargarCurso();
+
+async function cargarCurso() {
+    try {
+        const curso = await API.buscarCurso(cursoId);
+        if (!curso || curso.error) {
+            document.getElementById('headerCurso').innerHTML = '<div class="empty-state"><h3>Curso no encontrado</h3></div>';
+            return;
+        }
+
+        versionActual = await API.obtenerVersionEditable(cursoId);
+        if (versionActual && !versionActual.error) {
+            versionId = versionActual.id;
+        } else {
+            versionId = cursoId;
+        }
+
+        const estado = versionActual && versionActual.estado ? versionActual.estado : curso.estado;
+        soloLectura = estado !== 'BORRADOR';
+        const numVersion = versionActual && versionActual.numeroVersion ? versionActual.numeroVersion : 1;
+        const etiquetaEstado = estado === 'APROBADO' ? 'Publicado' : (estado === 'PENDIENTE' ? 'En revision' : 'Borrador');
+        const claseBadge = estado === 'APROBADO' ? 'badge-success' : (estado === 'PENDIENTE' ? 'badge-primary' : 'badge-warning');
+
+        let bannerHtml = '';
+        if (estado === 'BORRADOR') {
+            bannerHtml = `
+                <div class="alert alert-warning" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+                    <span>Este curso esta en <strong>borrador</strong>. Puedes seguir editandolo. Cuando termines, envialo a revision de aprobacion.</span>
+                    <button class="btn btn-primary btn-sm" onclick="enviarARevision()">Guardar cambios y enviar a revision</button>
+                </div>`;
+        } else if (estado === 'PENDIENTE') {
+            bannerHtml = `
+                <div class="alert alert-info" style="margin-bottom:1.5rem;">
+                    Este curso esta <strong>en revision</strong> por el administrador. No puedes editarlo hasta que sea aprobado o rechazado.
+                </div>`;
+        } else {
+            bannerHtml = `
+                <div class="alert alert-warning" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+                    <span>Este curso esta <strong>publicado</strong>. Para editarlo se creara una <strong>nueva version (borrador)</strong> que el administrador debera aprobar.</span>
+                    <button class="btn btn-primary btn-sm" onclick="crearNuevaVersion()">Crear nueva version</button>
+                </div>`;
+        }
+
+        document.getElementById('headerCurso').innerHTML = `
+            <button type="button" class="btn-volver" onclick="volverAtras('mis-cursos.html')"><i data-lucide="arrow-left"></i> Mis Cursos</button>
+            <div class="card" style="margin-bottom:1.5rem;">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:start;">
+                        <div>
+                            <h1>${escapeHtml(curso.titulo)}</h1>
+                            <p style="color:var(--text-light);margin:0.5rem 0;">${escapeHtml(curso.descripcion || '')}</p>
+                            <span class="badge ${claseBadge}">${etiquetaEstado}</span>
+                            <span class="badge badge-primary">Version ${numVersion}</span>
+                            <span class="badge ${Number(curso.precio || 0) > 0 ? 'badge-warning' : 'badge-success'}">${formatearPrecioCurso(curso.precio)}</span>
+                        </div>
+                        ${esColaborador ? '' : `<a href="crear.html?editar=true&id=${cursoId}" class="btn btn-outline btn-sm">Editar Curso</a>`}
+                    </div>
+                </div>
+            </div>
+            ${bannerHtml}
+        `;
+
+        if (soloLectura) {
+            document.getElementById('btnNuevoModulo').style.display = 'none';
+        }
+        cargarModulos();
+    } catch (e) {
+        document.getElementById('headerCurso').innerHTML = '<div class="alert alert-danger">Error al cargar el curso</div>';
+    }
+}
+
+async function crearNuevaVersion() {
+    if (!(await preguntar('Se creara una nueva version (borrador) copiando el contenido actual. Deseas continuar?'))) return;
+    try {
+        const res = await API.crearNuevaVersion(cursoId);
+        if (res.mensaje) {
+            alert('Version ' + res.numeroVersion + ' creada. Ahora puedes editarla.');
+            window.location.reload();
+        } else {
+            alert(res.error || 'No se pudo crear la version');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+
+async function enviarARevision() {
+    if (!(await preguntar('Guardar los cambios y enviar este curso a revision de aprobacion? Mientras este en revision no podras editarlo.'))) return;
+    try {
+        const res = await API.enviarCursoARevision(versionId);
+        if (res.mensaje) {
+            alert(res.mensaje);
+            window.location.reload();
+        } else {
+            alert(res.error || 'No se pudo enviar a revision');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+
+async function cargarModulos() {
+    try {
+        const modulos = await API.listarModulos(versionId);
+        const arr = Array.isArray(modulos) ? modulos : [];
+        const container = document.getElementById('listaModulos');
+
+        let totalTemas = 0;
+        let totalRecursos = 0;
+        let totalEvals = 0;
+
+        if (arr.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="file-text"></i></div><h3>No hay modulos creados</h3><p style="color:var(--text-light);">Crea el primer modulo para empezar a agregar contenido a tu curso</p></div>';
+            document.getElementById('statModulos').textContent = '0';
+            document.getElementById('statTemas').textContent = '0';
+            document.getElementById('statRecursos').textContent = '0';
+            document.getElementById('statEvals').textContent = '0';
+            return;
+        }
+
+        let html = '';
+        for (const m of arr) {
+            const temas = await API.listarTemas(m.id);
+            const temasArr = Array.isArray(temas) ? temas : [];
+            totalTemas += temasArr.length;
+
+            // Contar recursos y evaluaciones de cada tema
+            for (const t of temasArr) {
+                try {
+                    const recursos = await API.listarRecursos(t.id);
+                    if (Array.isArray(recursos)) totalRecursos += recursos.length;
+                } catch(e) {}
+                try {
+                    const evals = await API.listarEvaluaciones(t.id);
+                    if (Array.isArray(evals)) {
+                        totalEvals += evals.length;
+                        t._evals = evals;
+                    }
+                } catch(e) {}
+            }
+
+            html += `
+                <div class="card modulo-card">
+                    <div class="card-body">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+                            <h3>Modulo ${m.orden}: ${escapeHtml(m.titulo)}</h3>
+                            <div style="display:flex;gap:0.5rem;">
+                                ${soloLectura ? '' : `
+                                <button class="btn btn-outline btn-add-sm" data-modulo-id="${m.id}" data-titulo="${escapeHtml(m.titulo)}" data-orden="${m.orden}" data-curso-id="${m.idCurso}" onclick="editarModulo(this)">Editar</button>
+                                <button class="btn btn-primary btn-add-sm" onclick="mostrarFormTema(${m.id})">+ Tema</button>
+                                <button class="btn btn-danger btn-add-sm" onclick="eliminarModulo(${m.id})">Eliminar</button>
+                                `}
+                            </div>
+                        </div>
+            `;
+            if (temasArr.length === 0) {
+                html += '<p style="color:var(--text-light);font-size:0.9rem;padding:0.5rem 0;">No hay temas en este modulo - haz clic en "+ Tema" para agregar contenido</p>';
+            } else {
+                html += '<div class="sub-items">';
+                for (const t of temasArr) {
+                    html += `
+                        <div class="tema-item">
+                            <div>
+                                <strong>${t.orden}. ${escapeHtml(t.titulo)}</strong>
+                                <p style="color:var(--text-light);font-size:0.8rem;margin:0.25rem 0 0 0;">${t.contenido ? escapeHtml(t.contenido.substring(0, 80)) + '...' : 'Sin contenido'}</p>
+                            </div>
+                            <div style="display:flex;gap:0.5rem;">
+                                <a href="contenido.html?idTema=${t.id}&cursoId=${cursoId}&versionId=${versionId}" class="btn btn-outline btn-sm">${soloLectura ? 'Ver Contenido' : 'Editar Contenido'}</a>
+                                ${soloLectura ? '' : `
+                                <a href="../evaluaciones/crear.html?idTema=${t.id}&cursoId=${cursoId}" class="btn btn-outline btn-sm">+ Evaluar</a>
+                                <button class="btn btn-danger btn-add-sm" onclick="eliminarTema(${t.id})">X</button>
+                                `}
+                            </div>
+                        </div>
+                    `;
+                    if (t._evals && t._evals.length > 0) {
+                        for (const ev of t._evals) {
+                            html += `
+                                <div class="tema-item" style="margin-left:1.5rem;border-left:3px solid var(--primary);padding-left:1rem;">
+                                    <div>
+                                        <strong>Evaluacion #${ev.id} - ${escapeHtml(ev.tipo || 'ESCRITA')}</strong>
+                                        <p style="color:var(--text-light);font-size:0.8rem;margin:0.25rem 0 0 0;">${ev.instrucciones ? escapeHtml(ev.instrucciones.substring(0, 60)) + '...' : 'Sin instrucciones'}</p>
+                                    </div>
+                                    <div style="display:flex;gap:0.5rem;">
+                                        <a href="../evaluaciones/crear.html?editar=${ev.id}&cursoId=${cursoId}" class="btn btn-outline btn-sm">${soloLectura ? 'Ver' : 'Editar'}</a>
+                                        ${soloLectura ? '' : `<button class="btn btn-danger btn-add-sm" onclick="eliminarEvaluacion(${ev.id})">X</button>`}
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }
+                }
+                html += '</div>';
+            }
+            html += '</div></div>';
+        }
+        container.innerHTML = html;
+
+        // Actualizar estadisticas
+        document.getElementById('statModulos').textContent = arr.length;
+        document.getElementById('statTemas').textContent = totalTemas;
+        document.getElementById('statRecursos').textContent = totalRecursos;
+        document.getElementById('statEvals').textContent = totalEvals;
+
+        // Actualizar wizard segun progreso
+        actualizarWizard(arr.length, totalTemas, totalRecursos, totalEvals);
+
+    } catch (e) {
+        document.getElementById('listaModulos').innerHTML = '<div class="alert alert-danger">Error al cargar modulos</div>';
+    }
+}
+
+function actualizarWizard(modulos, temas, recursos, evals) {
+    const steps = document.querySelectorAll('.wizard-step');
+    steps[1].className = 'wizard-step ' + (modulos > 0 ? 'done' : 'active');
+    steps[2].className = 'wizard-step ' + (temas > 0 ? 'done' : modulos > 0 ? 'active' : '');
+    steps[3].className = 'wizard-step ' + (recursos > 0 ? 'done' : temas > 0 ? 'active' : '');
+    steps[4].className = 'wizard-step ' + (evals > 0 ? 'done' : recursos > 0 ? 'active' : '');
+}
+
+function mostrarFormModulo() {
+    document.getElementById('formModulo').style.display = 'block';
+    document.getElementById('moduloTitulo').focus();
+}
+function ocultarFormModulo() {
+    document.getElementById('formModulo').style.display = 'none';
+    document.getElementById('moduloTitulo').value = '';
+}
+
+async function guardarModulo() {
+    const titulo = document.getElementById('moduloTitulo').value.trim();
+    const orden = document.getElementById('moduloOrden').value;
+    if (!titulo) { marcarInvalido(document.getElementById('moduloTitulo')); return; }
+    const res = await API.crearModulo({ titulo, orden, versionId });
+    if (res.mensaje) {
+        ocultarFormModulo();
+        cargarModulos();
+    } else {
+        alert(res.error || 'Error al crear modulo');
+    }
+}
+
+async function eliminarModulo(id) {
+    if (!(await preguntar('Eliminar este modulo y todos sus temas?'))) return;
+    const res = await API.eliminarModulo(id);
+    if (res.mensaje) cargarModulos();
+    else alert(res.error || 'Error al eliminar');
+}
+
+function editarModulo(boton) {
+    if (!boton) return;
+    const id = Number(boton.dataset.moduloId);
+    const titulo = boton.dataset.titulo || '';
+    const orden = Number(boton.dataset.orden);
+    const idCurso = Number(boton.dataset.cursoId);
+    document.getElementById('formEditarModulo').style.display = 'block';
+    document.getElementById('editarModuloId').value = id;
+    document.getElementById('editarModuloTitulo').value = titulo;
+    document.getElementById('editarModuloOrden').value = orden;
+    document.getElementById('editarModuloCursoId').value = idCurso;
+    document.getElementById('editarModuloTitulo').focus();
+}
+
+function ocultarFormEditarModulo() {
+    document.getElementById('formEditarModulo').style.display = 'none';
+}
+
+async function guardarEditarModulo() {
+    const id = document.getElementById('editarModuloId').value;
+    const titulo = document.getElementById('editarModuloTitulo').value.trim();
+    const orden = document.getElementById('editarModuloOrden').value;
+    const cursoIdVal = document.getElementById('editarModuloCursoId').value;
+    if (!titulo) { marcarInvalido(document.getElementById('editarModuloTitulo')); return; }
+    const res = await API.actualizarModulo({ id, titulo, orden, cursoId: cursoIdVal });
+    if (res.mensaje) {
+        ocultarFormEditarModulo();
+        cargarModulos();
+    } else {
+        alert(res.error || 'Error al actualizar modulo');
+    }
+}
+
+function mostrarFormTema(moduloId) {
+    document.getElementById('formTema').style.display = 'block';
+    document.getElementById('temaModuloId').value = moduloId;
+    document.getElementById('temaTitulo').focus();
+}
+function ocultarFormTema() {
+    document.getElementById('formTema').style.display = 'none';
+    document.getElementById('temaTitulo').value = '';
+    document.getElementById('temaContenido').value = '';
+}
+
+async function guardarTema() {
+    const titulo = document.getElementById('temaTitulo').value.trim();
+    const contenido = document.getElementById('temaContenido').value.trim();
+    const orden = document.getElementById('temaOrden').value;
+    const moduloId = document.getElementById('temaModuloId').value;
+    if (!titulo) { marcarInvalido(document.getElementById('temaTitulo')); return; }
+    const res = await API.crearTema({ titulo, contenido, orden, moduloId });
+    if (res.mensaje) {
+        ocultarFormTema();
+        cargarModulos();
+    } else {
+        alert(res.error || 'Error al crear tema');
+    }
+}
+
+async function eliminarTema(id) {
+    if (!(await preguntar('Eliminar este tema?'))) return;
+    const res = await API.eliminarTema(id);
+    if (res.mensaje) cargarModulos();
+    else alert(res.error || 'Error al eliminar');
+}
+
+async function eliminarEvaluacion(id) {
+    if (!(await preguntar('Eliminar esta evaluacion y todas sus preguntas?'))) return;
+    const res = await API.eliminarEvaluacion(id);
+    if (res.mensaje) cargarModulos();
+    else alert(res.error || 'Error al eliminar');
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

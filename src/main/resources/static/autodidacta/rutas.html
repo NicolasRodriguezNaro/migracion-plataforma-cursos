@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Mis Rutas de Aprendizaje - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .ruta-card { display:flex; flex-direction:column; }
+        .ruta-progreso { height:8px; background:var(--border); border-radius:4px; overflow:hidden; margin-top:0.5rem; }
+        .ruta-progreso-fill { height:100%; background:var(--primary); }
+        .btn-link-disabled { pointer-events:none; opacity:0.5; }
+
+        /* ---- Modal de ruta: mas amplio ---- */
+        .modal-ruta { max-width: 880px; }
+        .modal-ruta .modal-body { padding-bottom: 1rem; }
+
+        /* ---- Mapa de ruta serpenteante (estilo Duolingo) ---- */
+        .ruta-mapa { position: relative; display: flex; flex-direction: column; padding: 0.75rem 0 0.25rem; }
+        .nodo-paso { position: relative; z-index: 1; width: 76%; display: flex; align-items: center; gap: 1rem; }
+        .nodo-paso.pos-0 { margin-right: auto; }
+        .nodo-paso.pos-1 { margin-left: auto; flex-direction: row-reverse; }
+        .nodo-paso.pos-2 { margin: 0 auto; }
+        .nodo-paso:not(:last-child) { margin-bottom: 2.4rem; }
+
+        /* Capa SVG que dibuja los conectores curvos entre circulos.
+           JS mide las posiciones reales y traza la curva (siempre conecta). */
+        .ruta-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: visible;
+        }
+        .ruta-svg path {
+            fill: none;
+            stroke: var(--border-strong);
+            stroke-width: 3;
+            stroke-linecap: round;
+        }
+
+        /* Circulo grande con degradado e icono */
+        .nodo-circulo {
+            position: relative;
+            width: 64px; height: 64px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff;
+            flex-shrink: 0;
+            z-index: 1;
+            background: linear-gradient(135deg, var(--ps-primary), var(--ps-action));
+            box-shadow: 0 0 0 4px rgba(0, 59, 102, 0.18), var(--shadow-card);
+            transition-property: transform, box-shadow;
+            transition-duration: 200ms;
+            transition-timing-function: ease-out;
+        }
+        .nodo-circulo .lucide { width: 28px; height: 28px; stroke-width: 2; }
+
+        /* Variantes de degradado (se ciclan cada 4 pasos) */
+        .nodo-paso.g-1 .nodo-circulo { background: linear-gradient(135deg, var(--ps-link), var(--ps-action)); box-shadow: 0 0 0 4px rgba(0, 118, 180, 0.18), var(--shadow-card); }
+        .nodo-paso.g-2 .nodo-circulo { background: linear-gradient(135deg, var(--ps-primary), var(--ps-link)); box-shadow: 0 0 0 4px rgba(0, 59, 102, 0.18), var(--shadow-card); }
+        .nodo-paso.g-3 .nodo-circulo { background: linear-gradient(135deg, var(--ps-action), var(--ps-link)); box-shadow: 0 0 0 4px rgba(0, 90, 144, 0.18), var(--shadow-card); }
+
+        /* Estados */
+        .nodo-paso.inscrito .nodo-circulo { background: linear-gradient(135deg, var(--ps-action), var(--ps-primary)); box-shadow: 0 0 0 4px rgba(0, 118, 180, 0.22), var(--shadow-card); }
+        .nodo-paso.no-disponible .nodo-circulo { background: var(--bg-muted); color: var(--text-tertiary); box-shadow: 0 0 0 4px var(--border), var(--shadow-card); }
+        .nodo-paso.no-disponible .curso-caja { opacity: 0.6; }
+
+        /* Numero del paso (badge en la esquina) */
+        .nodo-num {
+            position: absolute;
+            top: -4px; right: -4px;
+            min-width: 22px; height: 22px;
+            padding: 0 5px;
+            border-radius: var(--radius-pill);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 2px solid var(--border);
+            font-size: 0.7rem;
+            font-weight: 800;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: var(--shadow-card);
+        }
+
+        /* Tarjeta del curso */
+        .curso-caja {
+            flex: 1;
+            display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.85rem 1rem;
+            box-shadow: var(--shadow-card);
+            transition-property: box-shadow, border-color;
+            transition-duration: 150ms;
+            transition-timing-function: ease-out;
+        }
+        .nodo-paso.inscrito .curso-caja { border-color: var(--success); background: var(--success-soft); }
+        .curso-info { flex: 1; min-width: 0; }
+        .curso-info strong { font-weight: 700; }
+        .curso-aviso { color: var(--danger); font-size: 0.75rem; margin: 0.15rem 0 0; }
+        .curso-acciones { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+
+        .orden-btn {
+            width: 32px; height: 32px;
+            padding: 0;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            border-radius: 50%;
+            cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            color: var(--text-secondary);
+            transition-property: background-color, color, border-color, scale;
+            transition-duration: 150ms;
+            transition-timing-function: ease-out;
+        }
+        .orden-btn .lucide { width: 15px; height: 15px; }
+        .orden-btn:not(:disabled):hover { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border); }
+        .orden-btn:not(:disabled):active { scale: 0.96; }
+        .orden-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        /* Responsive: sin zigzag en pantallas pequenas */
+        @media (max-width: 640px) {
+            .nodo-paso, .nodo-paso.pos-0, .nodo-paso.pos-1, .nodo-paso.pos-2 {
+                width: 100%;
+                margin: 0 0 1.5rem;
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .nodo-circulo { margin: 0 auto; }
+            .curso-caja { width: 100%; }
+        }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="rutas.html" class="active">Mis Rutas</a>
+        <a href="../cursos/lista.html">Cursos</a>
+        <a href="../cursos/inscripciones.html">Mis Cursos</a>
+        <a href="perfil.html">Mi Perfil</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">AUTODIDACTA</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <div>
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+            <h1 style="margin-bottom:0.25rem;">Mis Rutas de Aprendizaje</h1>
+            <p style="color:var(--text-light);margin:0;">Organiza tu propio plan de estudio con una secuencia de cursos</p>
+        </div>
+        <button class="btn btn-primary" onclick="abrirModalRuta()">+ Crear Ruta</button>
+    </div>
+
+    <div id="mensaje" class="alert" style="display:none;"></div>
+
+    <div class="grid grid-2" id="gridRutas">
+        <div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="map"></i></div><h3>Cargando rutas...</h3></div>
+    </div>
+</div>
+
+<!-- Modal Crear/Editar Ruta -->
+<div class="modal-overlay" id="modalRuta">
+    <div class="modal">
+        <div class="modal-header">
+            <span id="modalRutaTitulo">Nueva Ruta</span>
+            <button class="close-btn" onclick="cerrarModal('modalRuta')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="rutaId">
+            <div class="form-group">
+                <label>Nombre de la ruta</label>
+                <input type="text" id="rutaNombre" class="form-control" placeholder="Ej: Ruta Java desde Cero">
+            </div>
+            <div class="form-group">
+                <label>Nivel</label>
+                <input type="number" id="rutaNivel" class="form-control" min="1" value="1">
+            </div>
+            <div class="form-group">
+                <label>Descripcion</label>
+                <textarea id="rutaDescripcion" class="form-control" rows="3" placeholder="Describe el objetivo de esta ruta..."></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline btn-sm" onclick="cerrarModal('modalRuta')">Cancelar</button>
+            <button class="btn btn-primary btn-sm" onclick="guardarRuta()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Gestionar Cursos -->
+<div class="modal-overlay" id="modalCursos">
+    <div class="modal modal-ruta">
+        <div class="modal-header">
+            <span id="modalCursosTitulo">Cursos de la Ruta</span>
+            <button class="close-btn" onclick="cerrarModalCursos()" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="listaCursosRuta">
+                <p style="color:var(--text-light);">Cargando cursos...</p>
+            </div>
+            <hr style="margin:1.25rem 0;border:none;border-top:1px solid var(--border);">
+            <label style="font-weight:600;font-size:0.9rem;">Agregar curso</label>
+            <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+                <select id="selectCurso" class="form-control" style="flex:1;"></select>
+                <button class="btn btn-primary btn-sm" onclick="agregarCurso()">+ Agregar</button>
+            </div>
+            <p style="color:var(--text-light);font-size:0.8rem;margin-top:0.5rem;">Usa las flechas para ordenar la ruta. Los cambios se aplican al pulsar Guardar.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline btn-sm" onclick="cerrarModalCursos()">Cancelar</button>
+            <button class="btn btn-primary btn-sm" id="btnGuardarRutaCursos" onclick="guardarCursosRuta()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth('AUTODIDACTA');
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+let rutaActualId = null;
+let cursosRutaLocal = [];
+let cursosDisponibles = [];
+let cambiosPendientes = false;
+const rutasPorId = new Map();
+cargarRutas();
+
+async function cargarRutas() {
+    const container = document.getElementById('gridRutas');
+    try {
+        const rutas = await API.listarRutas(usuario.id);
+        const arr = Array.isArray(rutas) ? rutas : [];
+        rutasPorId.clear();
+        arr.forEach(r => rutasPorId.set(String(r.id), r));
+        if (arr.length === 0) {
+            container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="map"></i></div><h3>Aun no tienes rutas</h3><p style="color:var(--text-light);">Crea tu primera ruta de aprendizaje.</p></div>';
+            return;
+        }
+        container.innerHTML = arr.map(r => `
+            <div class="card ruta-card">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.5rem;">
+                        <h3 style="margin:0;">${escapeHtml(r.nombre)}</h3>
+                        <span class="badge badge-primary">Nivel ${r.nivel}</span>
+                    </div>
+                    <p style="color:var(--text-light);font-size:0.85rem;flex:1;">${escapeHtml(r.descripcion || 'Sin descripcion')}</p>
+                    <div style="font-size:0.85rem;color:var(--text-light);margin-top:0.5rem;">${r.numCursos} curso(s) &middot; ${r.avance}% completado</div>
+                    <div class="ruta-progreso"><div class="ruta-progreso-fill" style="width:${r.avance}%;"></div></div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
+                        <button class="btn btn-primary btn-sm" data-ruta-id="${r.id}" data-ruta-nombre="${escapeHtml(r.nombre)}" onclick="abrirCursos(this)">Gestionar Cursos</button>
+                        <button class="btn btn-outline btn-sm" data-ruta-id="${r.id}" onclick="editarRutaPorId(this.dataset.rutaId)">Editar</button>
+                        <button class="btn btn-danger btn-sm" onclick="eliminarRuta(${r.id})">Eliminar</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    } catch (e) {
+        container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar rutas</h3></div>';
+    }
+}
+
+function abrirModal(id) { document.getElementById(id).classList.add('active'); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function abrirModalRuta() {
+    document.getElementById('modalRutaTitulo').textContent = 'Nueva Ruta';
+    document.getElementById('rutaId').value = '';
+    document.getElementById('rutaNombre').value = '';
+    document.getElementById('rutaNivel').value = 1;
+    document.getElementById('rutaDescripcion').value = '';
+    abrirModal('modalRuta');
+}
+
+function editarRutaPorId(id) {
+    const r = rutasPorId.get(String(id));
+    if (r) editarRuta(r);
+}
+
+function editarRuta(r) {
+    document.getElementById('modalRutaTitulo').textContent = 'Editar Ruta';
+    document.getElementById('rutaId').value = r.id;
+    document.getElementById('rutaNombre').value = r.nombre || '';
+    document.getElementById('rutaNivel').value = r.nivel || 1;
+    document.getElementById('rutaDescripcion').value = r.descripcion || '';
+    abrirModal('modalRuta');
+}
+
+async function guardarRuta() {
+    const id = document.getElementById('rutaId').value;
+    const data = {
+        nombre: document.getElementById('rutaNombre').value.trim(),
+        nivel: document.getElementById('rutaNivel').value,
+        descripcion: document.getElementById('rutaDescripcion').value.trim()
+    };
+    if (!data.nombre) { marcarInvalido(document.getElementById('rutaNombre')); return; }
+    try {
+        let res;
+        if (id) {
+            res = await API.actualizarRuta({ id, ...data });
+        } else {
+            res = await API.crearRuta({ autodidactaId: usuario.id, ...data });
+        }
+        if (res.mensaje) { cerrarModal('modalRuta'); cargarRutas(); }
+        else alert(res.error || 'No se pudo guardar');
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function eliminarRuta(id) {
+    if (!(await preguntar('Eliminar esta ruta? Los cursos NO se eliminan, solo la ruta.'))) return;
+    try {
+        const res = await API.eliminarRuta(id);
+        if (res.mensaje) cargarRutas();
+        else alert(res.error || 'No se pudo eliminar');
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function abrirCursos(boton) {
+    if (!boton) return;
+    rutaActualId = Number(boton.dataset.rutaId);
+    const nombre = boton.dataset.rutaNombre || '';
+    document.getElementById('modalCursosTitulo').textContent = 'Cursos: ' + nombre;
+    abrirModal('modalCursos');
+    await cargarCursosRuta();
+    cargarSelectCursos();
+}
+
+async function cargarCursosRuta() {
+    const container = document.getElementById('listaCursosRuta');
+    try {
+        const ruta = await API.obtenerRuta(rutaActualId);
+        const cursos = (ruta && Array.isArray(ruta.cursos)) ? ruta.cursos : [];
+        cursosRutaLocal = cursos.map(c => ({
+            idCurso: c.idCurso,
+            idCursoEnRuta: c.idCursoEnRuta,
+            tituloCurso: c.tituloCurso,
+            idCursoVersion: c.idCursoVersion,
+            activo: c.activo !== false,
+            disponible: c.disponible !== false,
+            inscrito: c.inscrito === true
+        }));
+        cambiosPendientes = false;
+        renderCursosRuta();
+    } catch (e) {
+        container.innerHTML = '<p style="color:var(--danger);">Error al cargar cursos</p>';
+    }
+}
+
+function renderCursosRuta() {
+    const container = document.getElementById('listaCursosRuta');
+    if (cursosRutaLocal.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-light);">Esta ruta no tiene cursos aun. Agrega uno abajo.</p>';
+        renderSelectCursos();
+        return;
+    }
+    const iconos = ['book-open', 'graduation-cap', 'book', 'rocket'];
+    container.innerHTML = '<div class="ruta-mapa">' + cursosRutaLocal.map((c, i) => {
+        const noDisp = !c.disponible;
+        const mostrarInscrito = c.inscrito && !noDisp;
+        const aviso = noDisp ? (c.activo ? 'No disponible' : 'Retirado / no existe') : '';
+        const icono = noDisp ? 'lock' : (mostrarInscrito ? 'circle-check' : iconos[i % iconos.length]);
+        const botonVer = noDisp
+            ? '<a href="#" class="btn btn-outline btn-sm btn-link-disabled" onclick="return false;">Ver curso</a>'
+            : `<a href="../cursos/detalle.html?id=${c.idCurso}" class="btn btn-outline btn-sm">Ver curso</a>`;
+        const claseEstado = noDisp ? 'no-disponible' : (mostrarInscrito ? 'inscrito' : '');
+        return `
+            <div class="nodo-paso pos-${i % 3} g-${i % 4} ${claseEstado}">
+                <div class="nodo-circulo">
+                    <i data-lucide="${icono}"></i>
+                    <span class="nodo-num">${i + 1}</span>
+                </div>
+                <div class="curso-caja">
+                    <div class="curso-info">
+                        <strong>${escapeHtml(c.tituloCurso || 'Curso #' + c.idCurso)}</strong>
+                        ${mostrarInscrito ? '<span class="badge badge-success" style="font-size:0.7rem;margin-left:0.4rem;">Inscrito</span>' : ''}
+                        ${noDisp ? `<p class="curso-aviso">${aviso}</p>` : ''}
+                    </div>
+                    <div class="curso-acciones">
+                        <button class="orden-btn" ${i === 0 ? 'disabled' : ''} onclick="moverNodo(${i}, -1)" title="Subir"><i data-lucide="arrow-up"></i></button>
+                        <button class="orden-btn" ${i === cursosRutaLocal.length - 1 ? 'disabled' : ''} onclick="moverNodo(${i}, 1)" title="Bajar"><i data-lucide="arrow-down"></i></button>
+                        ${botonVer}
+                        <button class="btn btn-danger btn-sm" onclick="quitarNodo(${i})">Quitar</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('') + '</div>';
+    renderSelectCursos();
+    requestAnimationFrame(function () { requestAnimationFrame(dibujarConectores); });
+}
+
+// ---- Conectores curvos: mide los circulos reales y traza curvas SVG ----
+// Asi la curva siempre toca el circulo de origen y el del siguiente paso,
+// sin importar el zigzag, las alturas de las tarjetas o el ancho del modal.
+function dibujarConectores() {
+    const mapa = document.querySelector('.ruta-mapa');
+    if (!mapa) return;
+    let svg = mapa.querySelector('.ruta-svg');
+    if (!svg) {
+        svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'ruta-svg');
+        svg.setAttribute('aria-hidden', 'true');
+        mapa.insertBefore(svg, mapa.firstChild);
+    }
+    svg.innerHTML = '';
+    const rectMapa = mapa.getBoundingClientRect();
+    if (rectMapa.width === 0) return;
+    const circulos = mapa.querySelectorAll('.nodo-paso .nodo-circulo');
+    for (let i = 0; i < circulos.length - 1; i++) {
+        const a = circulos[i].getBoundingClientRect();
+        const b = circulos[i + 1].getBoundingClientRect();
+        const x1 = a.left - rectMapa.left + a.width / 2;
+        const y1 = a.top - rectMapa.top + a.height;
+        const x2 = b.left - rectMapa.left + b.width / 2;
+        const y2 = b.top - rectMapa.top;
+        if (y2 <= y1) continue;
+        const midY = y1 + (y2 - y1) / 2;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d',
+            'M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+            ' C ' + x1.toFixed(1) + ' ' + midY.toFixed(1) + ', ' +
+            x2.toFixed(1) + ' ' + midY.toFixed(1) + ', ' +
+            x2.toFixed(1) + ' ' + y2.toFixed(1));
+        svg.appendChild(path);
+    }
+}
+
+// Redibuja los conectores cuando cambia el tamano (ventana, modal o contenido).
+window.addEventListener('resize', function () {
+    clearTimeout(window._rutaResizeT);
+    window._rutaResizeT = setTimeout(dibujarConectores, 80);
+});
+if (window.ResizeObserver) {
+    const contenedorCursos = document.getElementById('listaCursosRuta');
+    if (contenedorCursos) {
+        new ResizeObserver(function () { dibujarConectores(); }).observe(contenedorCursos);
+    }
+}
+if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(dibujarConectores);
+}
+
+function moverNodo(i, delta) {
+    const j = i + delta;
+    if (j < 0 || j >= cursosRutaLocal.length) return;
+    const tmp = cursosRutaLocal[i];
+    cursosRutaLocal[i] = cursosRutaLocal[j];
+    cursosRutaLocal[j] = tmp;
+    cambiosPendientes = true;
+    renderCursosRuta();
+}
+
+function quitarNodo(i) {
+    cursosRutaLocal.splice(i, 1);
+    cambiosPendientes = true;
+    renderCursosRuta();
+}
+
+async function cargarSelectCursos() {
+    try {
+        const cursos = await API.cursosDisponiblesRuta();
+        cursosDisponibles = Array.isArray(cursos) ? cursos : [];
+    } catch (e) { cursosDisponibles = []; }
+    renderSelectCursos();
+}
+
+function renderSelectCursos() {
+    const select = document.getElementById('selectCurso');
+    if (!select) return;
+    const enRuta = new Set(cursosRutaLocal.map(c => c.idCurso));
+    select.innerHTML = '<option value="">-- Selecciona un curso --</option>' +
+        cursosDisponibles.map(c => {
+            const ya = enRuta.has(c.idCurso);
+            return `<option value="${c.idCurso}" ${ya ? 'disabled' : ''}>${escapeHtml(c.titulo)} (${escapeHtml(c.nivel || 'Basico')})${ya ? ' - ya en la ruta' : ''}</option>`;
+        }).join('');
+}
+
+function agregarCurso() {
+    const select = document.getElementById('selectCurso');
+    const idCurso = parseInt(select.value);
+    if (!idCurso) { marcarInvalido(document.getElementById('selectCurso')); return; }
+    if (cursosRutaLocal.some(c => c.idCurso === idCurso)) { alert('Ese curso ya esta en la ruta'); return; }
+    const opt = select.options[select.selectedIndex];
+    const texto = opt ? opt.textContent : ('Curso #' + idCurso);
+    cursosRutaLocal.push({
+        idCurso: idCurso,
+        idCursoEnRuta: null,
+        tituloCurso: texto.replace(/\s*\([^)]*\)\s*$/, ''),
+        idCursoVersion: 0,
+        activo: true,
+        disponible: true,
+        nuevo: true
+    });
+    select.value = '';
+    cambiosPendientes = true;
+    renderCursosRuta();
+}
+
+async function guardarCursosRuta() {
+    const btn = document.getElementById('btnGuardarRutaCursos');
+    const secuencia = cursosRutaLocal.map(c => c.idCurso).join(',');
+    try {
+        if (btn) btn.disabled = true;
+        const res = await API.guardarCursosRuta(rutaActualId, secuencia);
+        if (res.mensaje) {
+            cambiosPendientes = false;
+            cerrarModal('modalCursos');
+            cargarRutas();
+            mostrarMensaje('Ruta guardada correctamente');
+        } else {
+            alert(res.error || 'No se pudo guardar la ruta');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+function cerrarModalCursos() {
+    if (cambiosPendientes) {
+        preguntar('Hay cambios sin guardar. Deseas salir sin guardar?').then(function (ok) {
+            if (ok) { cambiosPendientes = false; cerrarModal('modalCursos'); }
+        });
+        return;
+    }
+    cambiosPendientes = false;
+    cerrarModal('modalCursos');
+}
+
+function mostrarMensaje(texto, tipo) {
+    window.avisar(texto, tipo || 'danger');
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Contacto - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .soporte-hero { background:var(--hero-grad); color:#fff; border-radius:var(--radius); padding:2.5rem 2rem; margin-bottom:2rem; text-align:center; }
+        .soporte-hero h1 { color:#fff; margin-bottom:0.5rem; }
+        .soporte-hero p { color:rgba(255,255,255,0.9); margin:0; }
+        .contacto-card { display:flex; gap:1rem; align-items:flex-start; }
+        .contacto-card .icono { width:46px; height:46px; border-radius:50%; background:var(--primary-light); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0; }
+    </style>
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="index.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="index.html">Inicio</a>
+        <a href="cursos/lista.html">Cursos</a>
+        <a href="centro-ayuda.html">Ayuda</a>
+        <a href="contacto.html" class="active">Contacto</a>
+        <a href="terminos.html">Terminos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge" style="display:none;"></span>
+        <a href="login.html" id="btnAcceso" class="btn btn-outline btn-sm">Iniciar Sesion</a>
+        <a href="registro.html" id="btnRegistro" class="btn btn-primary btn-sm">Registrarse</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:1000px;">
+    <button type="button" class="btn-volver" onclick="volverAtras('index.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <div class="soporte-hero">
+        <div style="font-size:3rem;margin-bottom:0.5rem;"><i data-lucide="mail"></i></div>
+        <h1>Contacto</h1>
+        <p>Comunicate con el equipo de ProyectaSaber.</p>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:2rem;" id="listaContacto">
+        <p style="color:var(--text-light);">Cargando contenido...</p>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.25rem;">Envianos un mensaje</h2>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:1.25rem;">Cuentanos en que podemos ayudarte y te contactaremos.</p>
+
+            <div id="msgFormulario" class="alert" style="display:none;"></div>
+
+            <form id="formContacto">
+                <div class="grid grid-2" style="gap:1rem;">
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="nombreContacto" class="form-control" placeholder="Tu nombre" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Correo electronico</label>
+                        <input type="email" id="correoContacto" class="form-control" placeholder="tu@email.com" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Asunto</label>
+                    <input type="text" id="asuntoContacto" class="form-control" placeholder="Motivo de tu mensaje" required>
+                </div>
+                <div class="form-group">
+                    <label>Mensaje</label>
+                    <textarea id="mensajeContacto" class="form-control" rows="5" placeholder="Escribe tu mensaje..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Enviar mensaje</button>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<script src="js/api.js"></script>
+<script>
+(function () {
+    const u = getUsuario();
+    if (u && u.rol) {
+        const badge = document.getElementById('userBadge');
+        badge.textContent = u.rol;
+        badge.style.display = 'inline-flex';
+        const b = document.getElementById('btnAcceso');
+        b.textContent = 'Ir al Panel';
+        b.href = '/MiCurosSof/dashboard.html';
+        const r = document.getElementById('btnRegistro');
+        if (r) r.style.display = 'none';
+    }
+})();
+
+// CU-005: los datos de contacto se cargan desde la tabla centro_ayuda.
+(async function cargarContacto() {
+    const cont = document.getElementById('listaContacto');
+    const iconos = ['<i data-lucide="mail"></i>', '<i data-lucide="phone"></i>', '<i data-lucide="clock"></i>', '<i data-lucide="map-pin"></i>'];
+    try {
+        const lista = await fetch(API_BASE + '/contenido?accion=contacto').then(r => r.json());
+        if (!Array.isArray(lista) || lista.length === 0) {
+            cont.innerHTML = '<p style="color:var(--text-light);">No hay contenido disponible por el momento.</p>';
+            return;
+        }
+        cont.innerHTML = lista.map((c, i) => `
+            <div class="card">
+                <div class="card-body contacto-card">
+                    <div class="icono">${iconos[i % iconos.length]}</div>
+                    <div>
+                        <h3 style="margin:0 0 0.25rem;font-size:1.05rem;">${sanitizarHtml(c.titulo)}</h3>
+                        <p style="color:var(--text-light);font-size:0.9rem;margin:0;">${sanitizarHtml(c.contenido)}</p>
+                    </div>
+                </div>
+            </div>`).join('');
+    } catch (e) {
+        cont.innerHTML = '<p style="color:var(--danger);">No se pudo cargar el contenido. Intenta de nuevo mas tarde.</p>';
+    }
+})();
+
+document.getElementById('formContacto').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const nombre = document.getElementById('nombreContacto').value.trim();
+    const correo = document.getElementById('correoContacto').value.trim();
+    const asunto = document.getElementById('asuntoContacto').value.trim();
+    const mensaje = document.getElementById('mensajeContacto').value.trim();
+    const msg = document.getElementById('msgFormulario');
+
+    if (!nombre || !correo || !asunto || !mensaje) {
+        msg.className = 'alert alert-danger';
+        msg.textContent = 'Por favor completa todos los campos.';
+        msg.style.display = 'block';
+        return;
+    }
+
+    const cuerpo = 'Nombre: ' + nombre + '\nCorreo: ' + correo + '\n\n' + mensaje;
+    const mailto = 'mailto:soporte@micursossof.com?subject=' + encodeURIComponent(asunto)
+        + '&body=' + encodeURIComponent(cuerpo);
+
+    msg.className = 'alert alert-success';
+    msg.innerHTML = '<strong><i data-lucide="circle-check"></i> Mensaje listo para enviar.</strong> Gracias '
+        + '<span id="nombreContactoConfirmacion"></span>, puedes enviarlo desde <a href="'
+        + escapeHtml(mailto) + '">aqui</a>.';
+    const nombreConfirmacion = document.getElementById('nombreContactoConfirmacion');
+    if (nombreConfirmacion) nombreConfirmacion.textContent = nombre;
+    msg.style.display = 'block';
+    this.reset();
+    window.scrollTo({ top: msg.offsetTop - 100, behavior: 'smooth' });
+});
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

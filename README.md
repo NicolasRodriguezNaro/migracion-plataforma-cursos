@@ -1,0 +1,133 @@
+# ProyectaSaber - backend Spring Boot
+
+Migracion incremental de la aplicacion `Web-Cursos` (Java EE + servlets) a
+Spring Boot 3.5.16 con Java 17. El proyecto original queda intacto como
+referencia; este proyecto usa la misma base de datos (`bd_micurso`) y el mismo
+frontend (copiado a `src/main/resources/static`).
+
+## Estructura
+
+```
+src/main/java/proyectasaber/
+├─ MiCursosApplication.java
+├─ controller/        Controladores REST (@RestController). Mismas rutas /api/... que los servlets
+├─ service/           Logica de negocio (@Service)
+├─ repository/jdbc/   Acceso a datos con JDBC/SQL (los DAOs originales)
+├─ domain/            Modelo de dominio (POJOs y enums)
+├─ config/            Configuracion: .env, DataSource HikariCP, WebSocket, scheduling, errores, arranque
+├─ security/          AuthFilter, HttpsFilter, SesionCookie, Autorizacion, CSP
+├─ websocket/         OralLiveHandler (/api/sesion-oral/live)
+├─ exception/         Manejo centralizado de errores de la API
+└─ util/              Utilidades (ErrorUtil, LogUtil)
+src/main/resources/
+├─ application.yml    Puerto, context path /MiCurosSof, multipart...
+└─ static/            Frontend actual (HTML, CSS, JS, imagenes)
+scripts/
+├─ run-dev.ps1 / run-dev.cmd   Arranque en desarrollo
+└─ smoke-test.mjs              Pruebas de humo de todos los modulos
+```
+
+## Requisitos
+
+- JDK 17 (se usa `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`)
+- MySQL 8.4 con la base `bd_micurso` restaurada
+- No hace falta Maven instalado: el proyecto trae Maven Wrapper (`mvnw.cmd`)
+
+## Configuracion
+
+Copiar `.env.example` como `.env` en la raiz del proyecto y completar los datos.
+El `.env` no se sube al repositorio.
+
+Para desarrollo local por HTTP se usa:
+
+```
+DB_USER=root
+DB_PASSWORD=...
+APP_URL_BASE=http://localhost:8080/MiCurosSof
+APP_HOSTS=localhost,127.0.0.1
+HTTPS_FORCE=false
+MAIL_MODE=desarrollo
+```
+
+## Ejecutar en desarrollo
+
+```powershell
+.\scripts\run-dev.ps1
+```
+
+O manualmente:
+
+```cmd
+set JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot
+mvnw.cmd spring-boot:run -Dspring-boot.run.jvmArguments="-Dmicursos.dev.httpLocal=true"
+```
+
+Abrir: <http://localhost:8080/MiCurosSof/login.html>
+
+La opcion `-Dmicursos.dev.httpLocal=true` solo es necesaria para permitir el
+login por HTTP desde localhost; en produccion con HTTPS no se usa.
+
+## Ejecutar el JAR empaquetado
+
+```cmd
+mvnw.cmd -DskipTests package
+java -Dmicursos.dev.httpLocal=true -jar target\micursos-spring-1.0.0.jar
+```
+
+Ejecutar el JAR desde la raiz del proyecto (o desde una carpeta que contenga el
+`.env` y la carpeta `uploads/`). En produccion sin `-Dmicursos.dev.httpLocal=true`,
+con `HTTPS_FORCE=true` y TLS terminado en un proxy inverso de confianza
+(`PROXY_TRUSTED=true`, `PROXY_LIST=<ip-del-proxy>`) o configurando `server.ssl.*`.
+
+## Pruebas de humo
+
+Con la aplicacion levantada (por `run-dev` o por JAR):
+
+```cmd
+node scripts\smoke-test.mjs
+```
+
+Recorre paginas estaticas, endpoints publicos, los cuatro roles demo, permisos,
+cursos, evaluaciones, certificados, reportes, vistas docente/estudiante/autodidacta,
+finanzas, suscripciones, pagos, webhook, el rechazo WebSocket con ticket invalido y
+las validaciones de recuperacion de contrasena (`/api/recuperacion`).
+No modifica datos: solo inicia y cierra sesiones. Salida esperada:
+`77/77 OK, 0 fallos`. Se puede apuntar a otra URL con `BASE_URL=http://host:puerto/MiCurosSof`.
+
+## Almacenamiento de archivos (`/uploads`)
+
+Los PDF subidos se guardan en `./uploads` (relativo a la carpeta desde donde se
+ejecuta la app). Se puede cambiar con `-Dmicursos.uploads.dir=RUTA`,
+`micursos.uploads.dir` en `application.yml` o la variable `MICURSOS_UPLOADS_DIR`.
+Si vienes de una instalacion anterior, copia los archivos ya subidos a esa carpeta
+o apunta `micursos.uploads.dir` a la ubicacion anterior (la version con Tomcat
+resolvia `uploads` relativo al webapp o `~/micursos_uploads`). El `.env` debe
+tener `URL_SIGNING_KEY` (o `SECRETS_MASTER_KEY`) para que los enlaces firmados de
+los recursos sean validos.
+
+## Estado de la migracion
+
+| Fase | Modulo | Estado |
+|---|---|---|
+| 1 | Infraestructura + login / usuarios / contenido | Completa |
+| 2 | Cursos, contenido, modulos, temas, recursos y `/uploads` | Completa |
+| 3 | Inscripciones y evaluaciones | Completa |
+| 4 | Certificados, reportes y vistas docente/estudiante/autodidacta | Completa |
+| 5 | Admin y roles | Completa |
+| 6 | Finanzas, suscripciones, ordenes, Wompi y webhook | Completa |
+| 7 | Sesion oral (WebSocket + IA) y tareas programadas | Completa |
+| 8 | Pruebas de humo y empaquetado | Completa |
+
+### Notas de entrega
+
+- Las credenciales Wompi/Gemini de la copia SQL original estan cifradas con la
+  clave maestra del equipo de origen. Si no se tiene esa `SECRETS_MASTER_KEY`,
+  reingresar las credenciales en Admin -> Configuracion con la clave nueva.
+- El frontend no cambio: sigue llamando a `/MiCurosSof/api/...` y
+  `/MiCurosSof/api/sesion-oral/live`.
+- Recuperacion de contrasena portada en `/api/recuperacion`
+  (`solicitar`, `verificarCodigo`, `restablecer`) con las mismas respuestas,
+  limites, ticket de un solo uso y revocacion de sesiones del servlet original.
+- El proyecto original `Web-Cursos` no fue modificado.
+- Pendiente opcional: convertir por modulos los repositorios JDBC a Spring Data JPA
+  (la estructura por capas `controller/service/repository/domain` ya esta creada).

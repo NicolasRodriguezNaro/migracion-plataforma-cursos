@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Centro de Ayuda - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .soporte-hero { background:var(--hero-grad); color:#fff; border-radius:var(--radius); padding:2.5rem 2rem; margin-bottom:2rem; text-align:center; }
+        .soporte-hero h1 { color:#fff; margin-bottom:0.5rem; }
+        .soporte-hero p { color:rgba(255,255,255,0.9); margin:0; }
+        .faq-item { border:1px solid var(--border); border-radius:10px; margin-bottom:0.75rem; background:var(--surface); overflow:hidden; }
+        .faq-item summary { cursor:pointer; padding:1rem 1.25rem; font-weight:600; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+        .faq-item summary::-webkit-details-marker { display:none; }
+        .faq-item summary::after { content:'+'; font-size:1.3rem; color:var(--primary); font-weight:700; }
+        .faq-item[open] summary::after { content:'\2212'; }
+        .faq-item .faq-body { padding:0 1.25rem 1.1rem; color:var(--text-light); font-size:0.92rem; }
+    </style>
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="index.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="index.html">Inicio</a>
+        <a href="cursos/lista.html">Cursos</a>
+        <a href="centro-ayuda.html" class="active">Ayuda</a>
+        <a href="contacto.html">Contacto</a>
+        <a href="terminos.html">Terminos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge" style="display:none;"></span>
+        <a href="login.html" id="btnAcceso" class="btn btn-outline btn-sm">Iniciar Sesion</a>
+        <a href="registro.html" id="btnRegistro" class="btn btn-primary btn-sm">Registrarse</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:900px;">
+    <button type="button" class="btn-volver" onclick="volverAtras('index.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <div class="soporte-hero">
+        <div style="font-size:3rem;margin-bottom:0.5rem;"><i data-lucide="message-circle"></i></div>
+        <h1>Centro de Ayuda</h1>
+        <p>Resuelve tus dudas y envianos tus quejas, reclamos o sugerencias.</p>
+    </div>
+
+    <h2 style="margin-bottom:1rem;">Preguntas frecuentes</h2>
+
+    <div id="listaFaq">
+        <p style="color:var(--text-light);">Cargando contenido...</p>
+    </div>
+
+    <div class="card" style="margin-top:2rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.25rem;">Envianos tu queja o reclamo</h2>
+            <p style="color:var(--text-light);font-size:0.9rem;margin-bottom:1.25rem;">Completa el formulario y te responderemos lo antes posible.</p>
+
+            <div id="msgFormulario" class="alert" style="display:none;"></div>
+
+            <form id="formSoporte">
+                <div class="form-group">
+                    <label>Tipo de solicitud</label>
+                    <select id="tipoSolicitud" class="form-control" required>
+                        <option value="">-- Selecciona una opcion --</option>
+                        <option value="Queja">Queja</option>
+                        <option value="Reclamo">Reclamo</option>
+                        <option value="Sugerencia">Sugerencia</option>
+                        <option value="Pregunta">Pregunta</option>
+                    </select>
+                </div>
+                <div class="grid grid-2" style="gap:1rem;">
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="nombreSolicitud" class="form-control" placeholder="Tu nombre" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Correo electronico</label>
+                        <input type="email" id="correoSolicitud" class="form-control" placeholder="tu@email.com" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Asunto</label>
+                    <input type="text" id="asuntoSolicitud" class="form-control" placeholder="Resumen de tu solicitud" required>
+                </div>
+                <div class="form-group">
+                    <label>Descripcion</label>
+                    <textarea id="descripcionSolicitud" class="form-control" rows="5" placeholder="Cuentanos con detalle que ocurre..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Enviar solicitud</button>
+            </form>
+        </div>
+    </div>
+
+    <p style="color:var(--text-light);font-size:0.85rem;text-align:center;margin:1.5rem 0;">
+        Tambien puedes escribirnos a <a href="mailto:soporte@micursossof.com">soporte@micursossof.com</a>.
+    </p>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+(function () {
+    const u = getUsuario();
+    if (u && u.rol) {
+        const badge = document.getElementById('userBadge');
+        badge.textContent = u.rol;
+        badge.style.display = 'inline-flex';
+        const b = document.getElementById('btnAcceso');
+        b.textContent = 'Ir al Panel';
+        b.href = '/MiCurosSof/dashboard.html';
+        const r = document.getElementById('btnRegistro');
+        if (r) r.style.display = 'none';
+    }
+})();
+
+// CU-004: las preguntas frecuentes se cargan desde la tabla centro_ayuda.
+(async function cargarAyuda() {
+    const cont = document.getElementById('listaFaq');
+    try {
+        const lista = await fetch(API_BASE + '/contenido?accion=ayuda').then(r => r.json());
+        if (!Array.isArray(lista) || lista.length === 0) {
+            cont.innerHTML = '<p style="color:var(--text-light);">No hay contenido disponible por el momento.</p>';
+            return;
+        }
+        cont.innerHTML = lista.map(f => `
+            <details class="faq-item">
+                <summary>${sanitizarHtml(f.titulo)}</summary>
+                <div class="faq-body">${sanitizarHtml(String(f.contenido || '').replace(/\n/g, '<br>'))}</div>
+            </details>`).join('');
+    } catch (e) {
+        cont.innerHTML = '<p style="color:var(--danger);">No se pudo cargar el contenido. Intenta de nuevo mas tarde.</p>';
+    }
+})();
+
+document.getElementById('formSoporte').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const tipo = document.getElementById('tipoSolicitud').value;
+    const nombre = document.getElementById('nombreSolicitud').value.trim();
+    const correo = document.getElementById('correoSolicitud').value.trim();
+    const asunto = document.getElementById('asuntoSolicitud').value.trim();
+    const descripcion = document.getElementById('descripcionSolicitud').value.trim();
+    const msg = document.getElementById('msgFormulario');
+
+    if (!tipo || !nombre || !correo || !asunto || !descripcion) {
+        msg.className = 'alert alert-danger';
+        msg.textContent = 'Por favor completa todos los campos.';
+        msg.style.display = 'block';
+        return;
+    }
+
+    const cuerpo = 'Tipo: ' + tipo + '\nNombre: ' + nombre + '\nCorreo: ' + correo + '\n\n' + descripcion;
+    const mailto = 'mailto:soporte@micursossof.com?subject=' + encodeURIComponent('[' + tipo + '] ' + asunto)
+        + '&body=' + encodeURIComponent(cuerpo);
+
+    msg.className = 'alert alert-success';
+    msg.innerHTML = '<strong><i data-lucide="circle-check"></i> Solicitud registrada.</strong> Gracias '
+        + '<span id="nombreConfirmacion"></span>, recibimos tu ' + escapeHtml(tipo.toLowerCase()) + '. '
+        + 'Si tu cliente de correo no se abre, <a href="' + escapeHtml(mailto) + '">enviala manualmente aqui</a>.';
+    const nombreConfirmacion = document.getElementById('nombreConfirmacion');
+    if (nombreConfirmacion) nombreConfirmacion.textContent = nombre;
+    msg.style.display = 'block';
+    this.reset();
+    window.scrollTo({ top: msg.offsetTop - 100, behavior: 'smooth' });
+});
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

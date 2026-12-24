@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Mis Certificados - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="cursos/lista.html">Cursos</a>
+        <a href="certificados.html" class="active">Certificados</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">ESTUDIANTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container" style="max-width:900px;">
+<button type="button" class="btn-volver" onclick="volverAtras('dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <h1 style="margin-bottom:0.5rem;">Mis Certificados</h1>
+    <p style="color:var(--text-light);margin-bottom:1.5rem;">Certificados obtenidos al completar cursos</p>
+
+    <div id="certificadosContainer">
+        <div class="empty-state">
+            <div class="icon"><i data-lucide="trophy"></i></div>
+            <h3>Cargando certificados...</h3>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top:2rem;max-width:600px;">
+        <div class="card-header"><span>Verificar Certificado</span></div>
+        <div class="card-body">
+            <p style="color:var(--text-light);font-size:0.85rem;margin-bottom:0.75rem;">Ingresa el codigo de verificacion para comprobar la autenticidad de un certificado.</p>
+            <div style="display:flex;gap:0.75rem;">
+                <input type="text" id="codigoCert" class="form-control" placeholder="Ingresa el codigo de verificacion">
+                <button class="btn btn-primary" onclick="verificarCert()">Verificar</button>
+            </div>
+            <div id="resultadoVerificacion" style="margin-top:1rem;display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+const usuario = requireAuth();
+if (!usuario) { window.location.href = '/MiCurosSof/login.html'; }
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+cargarCertificados();
+
+async function cargarCertificados() {
+    const container = document.getElementById('certificadosContainer');
+    try {
+        const res = await fetch(`/MiCurosSof/api/certificados?accion=misCertificados&estudianteId=${usuario.id}`);
+        const certificados = await res.json();
+        const arr = Array.isArray(certificados) ? certificados : [];
+
+        if (arr.length === 0) {
+            const inscripciones = await API.misInscripciones(usuario.id);
+            const insArr = Array.isArray(inscripciones) ? inscripciones : [];
+            const completados = insArr.filter(i => i.progreso >= 100);
+
+            if (completados.length > 0) {
+                container.innerHTML = completados.map(i => `
+                    <div class="card card-tint" style="margin-bottom:1rem;">
+                        <div class="card-body">
+                            <div style="display:flex;justify-content:space-between;align-items:center;">
+                                <div>
+                                    <h3>${escapeHtml(i.tituloCurso || 'Curso #' + i.idCursoVersion)}</h3>
+                                    <p style="color:var(--text-light);font-size:0.85rem;">Curso completado al ${formatDate(i.fecha)}</p>
+                                </div>
+                                <div style="display:flex;gap:0.5rem;align-items:center;">
+                                    <span class="badge badge-success"><i data-lucide="trophy"></i> Completado</span>
+                                    <button class="btn btn-primary btn-sm" onclick="generarCertificado(${i.idCursoVersion})">Generar Certificado</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                container.innerHTML = '<div class="empty-state"><div class="icon"><i data-lucide="trophy"></i></div><h3>No tienes certificados aun</h3><p style="color:var(--text-light);">Completa un curso para obtener tu certificado.</p><a href="cursos/lista.html" class="btn btn-primary" style="margin-top:1rem;">Explorar Cursos</a></div>';
+            }
+            return;
+        }
+
+        container.innerHTML = arr.map(c => `
+            <div class="card card-tint" style="margin-bottom:1rem;">
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div style="flex:1;">
+                            <h3 style="margin-bottom:0.25rem;">${escapeHtml(c.tituloCurso || 'Curso #' + c.idCursoVersion)}</h3>
+                            <p style="color:var(--text-light);font-size:0.85rem;margin-bottom:0;">Emitido: ${formatDate(c.fecha)}</p>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-family:monospace;color:var(--primary);font-size:0.9rem;margin-bottom:0.25rem;">${escapeHtml(c.codigo)}</div>
+                            <div style="color:var(--text-light);font-size:0.8rem;margin-bottom:0.5rem;">${formatDate(c.fecha)}</div>
+                            <a href="#" class="btn btn-primary btn-sm" onclick="event.preventDefault(); descargarPdf('/MiCurosSof/api/certificados?idCursoVersion=${c.idCursoVersion}&estudianteId=${usuario.id}', 'certificado.pdf');">Descargar PDF</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    } catch (e) {
+        container.innerHTML = '<div class="alert alert-danger">Error al cargar certificados</div>';
+    }
+}
+
+async function verificarCert() {
+    const codigo = document.getElementById('codigoCert').value;
+    if (!codigo) return;
+    try {
+        const res = await API.verificarCertificado(codigo);
+        const div = document.getElementById('resultadoVerificacion');
+        div.style.display = 'block';
+        if (res.valido) {
+            div.innerHTML = '<div class="alert alert-success"><i data-lucide="circle-check"></i> Certificado valido - Curso: ' + escapeHtml(res.tituloCurso || ('#' + res.idCursoVersion)) + '</div>';
+        } else {
+            div.innerHTML = '<div class="alert alert-danger"><i data-lucide="x-circle"></i> Certificado no encontrado o invalido</div>';
+        }
+    } catch (e) {
+        document.getElementById('resultadoVerificacion').innerHTML = '<div class="alert alert-danger">Error al verificar</div>';
+    }
+}
+
+async function generarCertificado(idCursoVersion) {
+    try {
+        const res = await fetch('/MiCurosSof/api/certificados', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: `accion=generar&estudianteId=${usuario.id}&idCursoVersion=${idCursoVersion}`
+        });
+        const data = await res.json();
+        if (data.mensaje) {
+            alert('Certificado generado: ' + data.codigo);
+            cargarCertificados();
+        } else {
+            alert(data.error || 'Error al generar certificado');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

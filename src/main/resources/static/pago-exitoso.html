@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="img/brand/avatar_192.png">
+    <title>Pago Exitoso - ProyectaSaber</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="suscripciones.html">Planes</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">Usuario</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div style="max-width:640px;margin:3rem auto;text-align:center;">
+        <div id="cargando">
+            <div style="font-size:3rem;margin-bottom:1rem;"><i data-lucide="hourglass"></i></div>
+            <h1 style="margin-bottom:0.5rem;">Verificando tu pago...</h1>
+            <p style="color:var(--text-light);">Estamos confirmando la transaccion con Wompi.</p>
+        </div>
+
+        <div id="estadoPago" style="display:none;">
+            <div style="font-size:4rem;margin-bottom:0.5rem;"><i data-lucide="party-popper"></i></div>
+            <h1 style="color:var(--success);margin-bottom:1rem;">Pago Exitoso</h1>
+            <p id="subtituloPago" style="color:var(--text-light);font-size:1.05rem;margin-bottom:2rem;">Tu suscripcion ha sido activada y tu factura fue emitida.</p>
+
+            <div class="card" style="text-align:left;">
+                <div class="card-body">
+                    <h3 style="margin-bottom:1rem;">Resumen del pago</h3>
+                    <div style="display:grid;gap:0.75rem;">
+                        <div id="filaNumeroFactura" style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">No. Factura:</span>
+                            <strong id="numeroFactura">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Plan:</span>
+                            <strong id="planNombre">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Monto:</span>
+                            <strong id="montoPago">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Metodo de pago:</span>
+                            <strong id="metodoPago">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Transaccion Wompi:</span>
+                            <strong id="transaccionId" style="font-size:0.82rem;word-break:break-all;">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">ID Suscripcion:</span>
+                            <strong id="suscripcionId">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Fecha de inicio:</span>
+                            <strong id="fechaPago">-</strong>
+                        </div>
+                        <div id="filaVigencia" style="display:none;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Vigencia hasta:</span>
+                            <strong id="fechaFinSuscripcion">-</strong>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:var(--text-light);">Estado:</span>
+                            <span class="badge badge-success" id="estadoSuscripcion">ACTIVA</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:2rem;display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+                <a id="btnFacturaPdf" href="#" target="_blank" class="btn btn-primary btn-lg">Descargar factura PDF</a>
+                <a id="btnPanelFinanzas" href="docente/finanzas.html" class="btn btn-primary btn-lg" style="display:none;">Ir a mi panel financiero</a>
+                <a href="dashboard.html" class="btn btn-outline btn-lg">Ir al Dashboard</a>
+            </div>
+        </div>
+
+        <div id="errorPago" style="display:none;">
+            <div style="font-size:4rem;margin-bottom:1rem;"><i data-lucide="triangle-alert"></i></div>
+            <h1 style="color:var(--danger);margin-bottom:1rem;">Pago No Confirmado</h1>
+            <p style="color:var(--text-light);font-size:1.05rem;margin-bottom:2rem;" id="errorTexto">El pago no pudo ser verificado o fue cancelado.</p>
+            <a href="suscripciones.html" class="btn btn-primary btn-lg">Intentar de Nuevo</a>
+        </div>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+const usuario = getUsuario();
+if (usuario) document.getElementById('userBadge').textContent = usuario.rol;
+
+const params = new URLSearchParams(window.location.search);
+const transaccionId = params.get('id');
+
+let pendiente = null;
+try { pendiente = JSON.parse(localStorage.getItem('wompi_pendiente') || 'null'); } catch (e) { pendiente = null; }
+
+function mostrarError(texto) {
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('estadoPago').style.display = 'none';
+    document.getElementById('errorPago').style.display = 'block';
+    if (texto) document.getElementById('errorTexto').textContent = texto;
+}
+
+function formatearCOP(valor) {
+    return '$' + Number(valor || 0).toLocaleString('es-CO');
+}
+
+function formatearFechaHora(valor) {
+    if (!valor) return new Date().toLocaleDateString('es-CO');
+    const d = new Date(String(valor).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? String(valor) : d.toLocaleDateString('es-CO');
+}
+
+async function confirmarPlanCreador() {
+    const referencia = params.get('referencia') || (pendiente && pendiente.referencia) || '';
+    if (!referencia) {
+        mostrarError('No encontramos la referencia de la suscripcion. Revisa tu panel financiero.');
+        return;
+    }
+    let data;
+    try {
+        data = await API.confirmarSuscripcion(referencia, transaccionId);
+    } catch (e) {
+        mostrarError('Error de conexion al confirmar la suscripcion.');
+        return;
+    }
+    if (!data || data.error) {
+        mostrarError((data && data.error) || 'No se pudo confirmar la suscripcion.');
+        return;
+    }
+    try { localStorage.removeItem('wompi_pendiente'); } catch (e) {}
+    document.getElementById('subtituloPago').textContent = 'Tu plan de creador fue activado correctamente.';
+    const filaFactura = document.getElementById('filaNumeroFactura');
+    if (filaFactura) filaFactura.style.display = 'none';
+    const btnFactura = document.getElementById('btnFacturaPdf');
+    if (btnFactura) btnFactura.style.display = 'none';
+    const btnPanel = document.getElementById('btnPanelFinanzas');
+    if (btnPanel) btnPanel.style.display = 'inline-block';
+    document.getElementById('planNombre').textContent = data.planNombre || 'Pro';
+    document.getElementById('montoPago').textContent = formatearCOP(data.monto);
+    document.getElementById('metodoPago').textContent = data.metodoPago || 'WOMPI';
+    document.getElementById('transaccionId').textContent = data.transaccionWompi || transaccionId;
+    document.getElementById('suscripcionId').textContent = data.idSuscripcion || '-';
+    document.getElementById('fechaPago').textContent = formatearFechaHora(data.fechaInicio);
+    document.getElementById('fechaFinSuscripcion').textContent = formatearFechaHora(data.fechaFin);
+    const filaVigencia = document.getElementById('filaVigencia');
+    if (filaVigencia) filaVigencia.style.display = 'flex';
+    document.getElementById('estadoSuscripcion').textContent = data.estado || 'ACTIVA';
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('errorPago').style.display = 'none';
+    document.getElementById('estadoPago').style.display = 'block';
+}
+
+async function confirmarPago() {
+    if (pendiente && pendiente.tipo === 'SUSCRIPCION_PRO') {
+        await confirmarPlanCreador();
+        return;
+    }
+    let usuarioId = pendiente ? pendiente.usuarioId : (usuario ? usuario.id : null);
+    let planId = pendiente ? pendiente.planId : null;
+
+    // Si no tenemos planId (p.ej. localStorage limpio), lo deducimos de la referencia Wompi
+    if (!planId) {
+        try {
+            const v = await fetch(`${API_BASE}/pagos?accion=verificar&transaccionId=${encodeURIComponent(transaccionId)}`).then(r => r.json());
+            if (v && v.reference) {
+                const partes = String(v.reference).split('-'); // SUB-<usuario>-<plan>-<ts>
+                if (partes.length >= 3) {
+                    if (!usuarioId) usuarioId = parseInt(partes[1]);
+                    planId = parseInt(partes[2]);
+                }
+            }
+        } catch (e) {}
+    }
+
+    if (!usuarioId || !planId) { mostrarError('No encontramos la informacion del pago. Revisa tus suscripciones.'); return; }
+
+    const body = new URLSearchParams({ accion: 'confirmarPago', usuarioId, planId, transaccionId });
+    let data;
+    try {
+        const res = await fetch(`${API_BASE}/pagos`, { method: 'POST', body });
+        data = await res.json();
+    } catch (e) {
+        mostrarError('Error de conexion al confirmar el pago.');
+        return;
+    }
+
+    if (!data || data.error) {
+        mostrarError(data && data.error ? data.error : 'No se pudo confirmar el pago.');
+        return;
+    }
+
+    try { localStorage.removeItem('wompi_pendiente'); } catch (e) {}
+
+    document.getElementById('numeroFactura').textContent = data.numeroFactura || ('FA-' + data.pagoId);
+    document.getElementById('planNombre').textContent = data.plan || (pendiente ? pendiente.planNombre : '-');
+    document.getElementById('montoPago').textContent = formatearCOP(data.monto);
+    document.getElementById('metodoPago').textContent = data.metodoPago || 'WOMPI';
+    document.getElementById('transaccionId').textContent = data.transaccionWompi || transaccionId;
+    document.getElementById('suscripcionId').textContent = data.suscripcionId || '-';
+    document.getElementById('fechaPago').textContent = new Date().toLocaleDateString('es-CO');
+    const btnFactura = document.getElementById('btnFacturaPdf');
+    btnFactura.onclick = function (e) {
+        e.preventDefault();
+        descargarPdf(`${API_BASE}/pagos?accion=facturaPdf&idPago=${data.pagoId}`, 'factura-' + (data.numeroFactura || data.pagoId) + '.pdf');
+    };
+
+    document.getElementById('cargando').style.display = 'none';
+    document.getElementById('errorPago').style.display = 'none';
+    document.getElementById('estadoPago').style.display = 'block';
+}
+
+if (!transaccionId) {
+    mostrarError('No se recibio la transaccion del pago.');
+} else if (!usuario) {
+    mostrarError('Inicia sesion para ver tu factura.');
+} else {
+    confirmarPago();
+}
+</script>
+
+    <script src="js/vendor/lucide.min.js"></script>
+    <script src="js/ui.js"></script>
+</body>
+</html>

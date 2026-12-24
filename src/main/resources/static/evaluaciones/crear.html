@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Evaluacion - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .pregunta-card { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; cursor: pointer; transition: all 0.2s; }
+        .pregunta-card:hover { border-color: var(--primary); background: var(--bg-secondary); }
+        .pregunta-card.editando { border-color: var(--primary); background: var(--primary-light); }
+        .opcion-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bg-secondary); border-radius: 6px; margin-bottom: 0.5rem; }
+        .opcion-item span { flex: 1; }
+        .opcion-item button { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1.1rem; padding: 0 0.25rem; }
+        .opcion-item button:hover { color: var(--danger); }
+        .btn-agregar-opcion { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 2px dashed var(--border); border-radius: 6px; background: none; cursor: pointer; color: var(--text-light); width: 100%; margin-bottom: 0.5rem; }
+        .btn-agregar-opcion:hover { border-color: var(--primary); color: var(--primary); }
+    </style>
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="../cursos/mis-cursos.html">Mis Cursos</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <button type="button" id="btnVolver" class="btn-volver"><i data-lucide="arrow-left"></i> Volver a gestionar</button>
+    <div id="avisoSoloLectura" class="alert alert-info" style="display:none;"></div>
+    <h1 id="pageTitle" style="margin-bottom:0.5rem;">Crear Evaluacion</h1>
+    <p id="subtitulo" style="color:var(--text-light);margin-bottom:1.5rem;"></p>
+
+    <!-- Paso 1: Crear/editar evaluacion -->
+    <div id="paso1">
+        <div class="card" style="max-width:700px;">
+            <div class="card-body">
+                <h2 id="paso1Titulo" style="margin-bottom:1rem;">Paso 1: Configurar Evaluacion</h2>
+                <div class="form-group">
+                    <label>Tipo de Evaluacion</label>
+                    <select id="tipoEval" class="form-control">
+                        <option value="ESCRITA">Escrita (Multiple Choice)</option>
+                        <option value="ORAL">Oral (Entrevista)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Instrucciones</label>
+                    <textarea id="instrucciones" class="form-control" rows="3" placeholder="Instrucciones para el estudiante..."></textarea>
+                </div>
+                <div id="grupoCriterios" style="display:none;">
+                    <div class="form-group">
+                        <label>Comportamiento / Rol de la IA</label>
+                        <textarea id="cfgPrompt" class="form-control" rows="2" placeholder="Ej: Actua como un entrevistador tecnico y amable..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Instrucciones de voz</label>
+                        <textarea id="cfgVoz" class="form-control" rows="2" placeholder="Ej: Habla claro, pausado y en espanol..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Criterio de calificacion</label>
+                        <textarea id="cfgCriterio" class="form-control" rows="2" placeholder="Ej: Evalua claridad, precision y profundidad..."></textarea>
+                    </div>
+                    <div class="grid grid-2" style="gap:1rem;">
+                        <div class="form-group">
+                            <label>% minimo de aprobacion</label>
+                            <input type="number" id="cfgPorcentaje" class="form-control" min="0" max="100" value="60">
+                        </div>
+                        <div class="form-group">
+                            <label>Duracion maxima (segundos)</label>
+                            <input type="number" id="cfgDuracion" class="form-control" min="30" step="30" value="300">
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="evalTemaId">
+                <div style="display:flex;gap:0.5rem;">
+                    <button class="btn btn-primary" id="btnGuardarEval" onclick="guardarEvaluacion()">Crear Evaluacion</button>
+                    <a id="btnCancelar" href="#" onclick="return false;" class="btn btn-outline">Cancelar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paso 2: Gestionar preguntas -->
+    <div id="paso2" style="display:none;">
+        <div class="card" style="max-width:700px;margin-bottom:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-bottom:1rem;">Preguntas de la Evaluacion</h2>
+                <div id="listaPreguntas">
+                    <p style="color:var(--text-light);">Cargando preguntas...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="cardFormPregunta" style="max-width:700px;">
+            <div class="card-body">
+                <h3 id="preguntaFormTitulo" style="margin-bottom:1rem;">Nueva Pregunta</h3>
+                <input type="hidden" id="editarPreguntaId">
+
+                <div class="form-group">
+                    <label>Enunciado de la pregunta</label>
+                    <textarea id="pregEnunciado" class="form-control" rows="2" placeholder="Ej: Cual es la diferencia entre una lista y una tupla en Python?"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Opciones de respuesta</label>
+                    <div id="opcionesContainer"></div>
+                    <div style="display:flex;gap:0.5rem;margin-top:0.5rem;">
+                        <input type="text" id="nuevaOpcion" class="form-control" placeholder="Escribe una opcion..." style="flex:1;" onkeypress="if(event.key==='Enter'){event.preventDefault();agregarOpcion();}">
+                        <button class="btn btn-outline btn-sm" onclick="agregarOpcion()">+ Agregar</button>
+                    </div>
+                </div>
+
+                <div class="form-group" id="grupoRespuestaCorrecta" style="display:none;">
+                    <label>Respuesta Correcta</label>
+                    <select id="pregCorrecta" class="form-control">
+                        <option value="">-- Selecciona la respuesta correcta --</option>
+                    </select>
+                </div>
+
+                <div style="display:flex;gap:0.5rem;margin-top:1rem;">
+                    <button class="btn btn-primary" id="btnGuardarPreg" onclick="guardarPregunta()">Agregar Pregunta</button>
+                    <button class="btn btn-outline" id="btnCancelarPreg" onclick="cancelarEdicionPregunta()" style="display:none;">Cancelar edicion</button>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:1.5rem;">
+            <a id="btnFinalizar" href="#" class="btn btn-success btn-lg">Finalizar y Volver</a>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const temaId = params.get('idTema');
+const cursoId = params.get('cursoId');
+const evalId = params.get('editar');
+const esEdicion = !!evalId;
+const usuario = requireAuth('DOCENTE');
+
+document.getElementById('btnVolver').onclick = () => volverAtras(`../cursos/gestionar.html?id=${cursoId}`);
+document.getElementById('btnFinalizar').href = `../cursos/gestionar.html?id=${cursoId}`;
+document.getElementById('btnCancelar').onclick = () => volverAtras(`../cursos/gestionar.html?id=${cursoId}`);
+document.getElementById('evalTemaId').value = temaId;
+
+document.getElementById('tipoEval').addEventListener('change', function() {
+    document.getElementById('grupoCriterios').style.display = this.value === 'ORAL' ? 'block' : 'none';
+});
+
+let evaluacionCreadaId = evalId ? parseInt(evalId) : null;
+let opcionesArr = [];
+let preguntaEditandoId = null;
+
+if (esEdicion) {
+    document.getElementById('pageTitle').textContent = 'Editar Evaluacion';
+    document.getElementById('paso1Titulo').textContent = 'Editar Evaluacion';
+    document.getElementById('btnGuardarEval').textContent = 'Guardar Cambios';
+    document.getElementById('subtitulo').textContent = 'Editando evaluacion #' + evalId;
+    cargarEvaluacionExistente();
+} else {
+    document.getElementById('subtitulo').textContent = 'Tema ID: ' + temaId;
+}
+
+let soloLectura = false;
+let estadoVersion = 'BORRADOR';
+
+function bloquearSiSoloLectura() {
+    if (soloLectura) {
+        alert('Solo lectura: esta version no esta en borrador y no se puede editar.');
+        return true;
+    }
+    return false;
+}
+
+async function detectarSoloLectura() {
+    if (!cursoId) return;
+    try {
+        const v = await API.obtenerVersionEditable(cursoId);
+        if (v && !v.error && v.estado) {
+            estadoVersion = v.estado;
+            soloLectura = v.estado !== 'BORRADOR';
+        }
+    } catch (e) {}
+    if (soloLectura) aplicarSoloLectura();
+}
+
+function aplicarSoloLectura() {
+    ['tipoEval', 'instrucciones', 'cfgPrompt', 'cfgVoz', 'cfgCriterio', 'cfgPorcentaje', 'cfgDuracion', 'pregEnunciado', 'nuevaOpcion', 'pregCorrecta'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
+    });
+    const btnGuardarEval = document.getElementById('btnGuardarEval');
+    if (btnGuardarEval) btnGuardarEval.style.display = 'none';
+    const btnGuardarPreg = document.getElementById('btnGuardarPreg');
+    if (btnGuardarPreg) btnGuardarPreg.style.display = 'none';
+    const cardForm = document.getElementById('cardFormPregunta');
+    if (cardForm) cardForm.style.display = 'none';
+    const aviso = document.getElementById('avisoSoloLectura');
+    if (aviso) {
+        aviso.style.display = 'block';
+        aviso.innerHTML = '<strong>Solo lectura.</strong> Esta version esta ' +
+            (estadoVersion === 'PENDIENTE' ? 'en revision por el administrador' : 'publicada') +
+            '. Para editarla, crea una nueva version desde Gestionar.';
+    }
+}
+
+detectarSoloLectura();
+
+async function cargarEvaluacionExistente() {
+    try {
+        const eval_ = await API.buscarEvaluacion(evalId);
+        if (eval_ && !eval_.error) {
+            document.getElementById('tipoEval').value = eval_.tipo || 'ESCRITA';
+            document.getElementById('instrucciones').value = eval_.instrucciones || '';
+            if (eval_.tipo === 'ORAL') {
+                document.getElementById('grupoCriterios').style.display = 'block';
+                cargarConfiguracionIA(evalId);
+            }
+            document.getElementById('paso1').style.display = 'none';
+            document.getElementById('paso2').style.display = 'block';
+            cargarPreguntas();
+        }
+    } catch (e) {
+        alert('Error al cargar la evaluacion');
+    }
+}
+
+async function guardarConfiguracionIA(evalIdFinal) {
+    if (soloLectura) return;
+    if (document.getElementById('tipoEval').value !== 'ORAL' || !evalIdFinal) return;
+    try {
+        await API.guardarConfiguracionIA({
+            evaluacionOralId: evalIdFinal,
+            promptComportamiento: document.getElementById('cfgPrompt').value.trim(),
+            instruccionesVoz: document.getElementById('cfgVoz').value.trim(),
+            criterioCalificacion: document.getElementById('cfgCriterio').value.trim(),
+            porcentajeMinimoAprobacion: document.getElementById('cfgPorcentaje').value,
+            duracionMaximaSegundos: document.getElementById('cfgDuracion').value
+        });
+    } catch (e) {}
+}
+
+async function cargarConfiguracionIA(evalIdFinal) {
+    try {
+        const c = await API.obtenerConfiguracionIA(evalIdFinal);
+        if (c && !c.vacia && !c.error) {
+            document.getElementById('cfgPrompt').value = c.promptComportamiento || '';
+            document.getElementById('cfgVoz').value = c.instruccionesVoz || '';
+            document.getElementById('cfgCriterio').value = c.criterioCalificacion || '';
+            document.getElementById('cfgPorcentaje').value = c.porcentajeMinimoAprobacion != null ? c.porcentajeMinimoAprobacion : 60;
+            document.getElementById('cfgDuracion').value = c.duracionMaximaSegundos != null ? c.duracionMaximaSegundos : 300;
+        }
+    } catch (e) {}
+}
+
+async function guardarEvaluacion() {
+    if (bloquearSiSoloLectura()) return;
+    const tipo = document.getElementById('tipoEval').value;
+    const instrucciones = document.getElementById('instrucciones').value.trim();
+
+    if (!instrucciones) { marcarInvalido(document.getElementById('instrucciones')); return; }
+
+    if (esEdicion) {
+        const res = await API.actualizarEvaluacion({ id: evalId, tipo, instrucciones, temaId });
+        if (!res.mensaje) { alert(res.error || 'Error al actualizar'); return; }
+        evaluacionCreadaId = parseInt(evalId);
+        await guardarConfiguracionIA(evaluacionCreadaId);
+        document.getElementById('paso1').style.display = 'none';
+        document.getElementById('paso2').style.display = 'block';
+        cargarPreguntas();
+    } else {
+        const res = await API.crearEvaluacion({ tipo, instrucciones, temaId });
+        if (!res.mensaje) { alert(res.error || 'Error al crear evaluacion'); return; }
+        evaluacionCreadaId = res.id;
+        await guardarConfiguracionIA(evaluacionCreadaId);
+        document.getElementById('paso1').style.display = 'none';
+        document.getElementById('paso2').style.display = 'block';
+    }
+}
+
+function agregarOpcion() {
+    const input = document.getElementById('nuevaOpcion');
+    const valor = input.value.trim();
+    if (!valor) return;
+    if (opcionesArr.includes(valor)) { alert('Esta opcion ya existe'); return; }
+
+    opcionesArr.push(valor);
+    input.value = '';
+    input.focus();
+    renderOpciones();
+}
+
+function removerOpcion(index) {
+    opcionesArr.splice(index, 1);
+    renderOpciones();
+}
+
+function renderOpciones() {
+    const container = document.getElementById('opcionesContainer');
+    const select = document.getElementById('pregCorrecta');
+    const grupoSelect = document.getElementById('grupoRespuestaCorrecta');
+
+    if (opcionesArr.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-light);font-size:0.85rem;">Agrega al menos 2 opciones para la pregunta</p>';
+        grupoSelect.style.display = 'none';
+        return;
+    }
+
+    container.innerHTML = opcionesArr.map((op, i) => `
+        <div class="opcion-item">
+            <strong>${String.fromCharCode(65 + i)})</strong>
+            <span>${escapeHtml(op)}</span>
+            <button onclick="removerOpcion(${i})" title="Eliminar">&times;</button>
+        </div>
+    `).join('');
+
+    const valorActual = select.value;
+    select.innerHTML = '<option value="">-- Selecciona la respuesta correcta --</option>';
+    opcionesArr.forEach((op, i) => {
+        const opt = document.createElement('option');
+        opt.value = op;
+        opt.textContent = `${String.fromCharCode(65 + i)}) ${op}`;
+        select.appendChild(opt);
+    });
+    if (valorActual && opcionesArr.includes(valorActual)) {
+        select.value = valorActual;
+    }
+
+    grupoSelect.style.display = opcionesArr.length >= 2 ? 'block' : 'none';
+}
+
+async function guardarPregunta() {
+    if (bloquearSiSoloLectura()) return;
+    const enunciado = document.getElementById('pregEnunciado').value.trim();
+    const respuestaCorrecta = document.getElementById('pregCorrecta').value;
+    const editarId = document.getElementById('editarPreguntaId').value;
+
+    if (!enunciado) { marcarInvalido(document.getElementById('pregEnunciado')); return; }
+    if (opcionesArr.length < 2) { avisar('Agrega al menos 2 opciones', 'warning'); return; }
+    if (!respuestaCorrecta) { marcarInvalido(document.getElementById('pregCorrecta')); return; }
+
+    const opciones = JSON.stringify(opcionesArr);
+
+    if (editarId) {
+        const res = await API.actualizarPregunta({ id: editarId, enunciado, respuestaCorrecta, opciones });
+        if (res.mensaje) {
+            cancelarEdicionPregunta();
+            cargarPreguntas();
+        } else {
+            alert(res.error || 'Error al actualizar pregunta');
+        }
+    } else {
+        const res = await API.crearPregunta({ enunciado, respuestaCorrecta, opciones, evaluacionId: evaluacionCreadaId });
+        if (res.mensaje) {
+            document.getElementById('pregEnunciado').value = '';
+            opcionesArr = [];
+            renderOpciones();
+            cargarPreguntas();
+        } else {
+            alert(res.error || 'Error al agregar pregunta');
+        }
+    }
+}
+
+function editarPreguntaClick(card) {
+    if (!card) return;
+    if (bloquearSiSoloLectura()) return;
+    const id = Number(card.dataset.preguntaId);
+    const enunciado = card.dataset.enunciado || '';
+    const correcta = card.dataset.respuesta || '';
+    const opciones = card.dataset.opciones || '';
+    preguntaEditandoId = id;
+    document.getElementById('editarPreguntaId').value = id;
+    document.getElementById('pregEnunciado').value = enunciado;
+
+    opcionesArr = [];
+    try { opcionesArr = Array.isArray(opciones) ? opciones : JSON.parse(opciones); } catch(e) { opcionesArr = []; }
+    renderOpciones();
+
+    setTimeout(() => {
+        document.getElementById('pregCorrecta').value = correcta;
+    }, 100);
+
+    document.getElementById('preguntaFormTitulo').textContent = 'Editar Pregunta';
+    document.getElementById('btnGuardarPreg').textContent = 'Guardar Cambios';
+    document.getElementById('btnCancelarPreg').style.display = 'inline-block';
+
+    document.querySelectorAll('.pregunta-card').forEach(c => c.classList.remove('editando'));
+    const cardEditando = document.getElementById('preg-card-' + id);
+    if (cardEditando) cardEditando.classList.add('editando');
+
+    document.getElementById('pregEnunciado').focus();
+    window.scrollTo({ top: document.getElementById('preguntaFormTitulo').offsetTop - 80, behavior: 'smooth' });
+}
+
+function cancelarEdicionPregunta() {
+    preguntaEditandoId = null;
+    document.getElementById('editarPreguntaId').value = '';
+    document.getElementById('pregEnunciado').value = '';
+    opcionesArr = [];
+    renderOpciones();
+    document.getElementById('preguntaFormTitulo').textContent = 'Nueva Pregunta';
+    document.getElementById('btnGuardarPreg').textContent = 'Agregar Pregunta';
+    document.getElementById('btnCancelarPreg').style.display = 'none';
+    document.querySelectorAll('.pregunta-card').forEach(c => c.classList.remove('editando'));
+}
+
+async function eliminarPregunta(id) {
+    if (bloquearSiSoloLectura()) return;
+    if (!(await preguntar('Estas seguro de eliminar esta pregunta?'))) return;
+    try {
+        const res = await API.eliminarPregunta(id);
+        if (res.mensaje) {
+            if (preguntaEditandoId === id) cancelarEdicionPregunta();
+            cargarPreguntas();
+        } else {
+            alert(res.error || 'Error al eliminar');
+        }
+    } catch (e) { alert('Error de conexion'); }
+}
+
+async function cargarPreguntas() {
+    const container = document.getElementById('listaPreguntas');
+    try {
+        const preguntas = await API.listarPreguntas(evaluacionCreadaId, true);
+        const arr = Array.isArray(preguntas) ? preguntas : [];
+
+        if (arr.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-light);">No hay preguntas aun. Agrega la primera pregunta abajo.</p>';
+            return;
+        }
+
+        container.innerHTML = arr.map((p, i) => {
+            let opts = [];
+            try { opts = Array.isArray(p.opciones) ? p.opciones : JSON.parse(p.opciones); } catch(e) { opts = []; }
+
+            const optsHtml = opts.map((op, j) => `<span style="display:inline-block;margin:0.15rem 0.25rem;padding:0.2rem 0.5rem;background:var(--bg-secondary);border-radius:4px;font-size:0.8rem;">${String.fromCharCode(65+j)}) ${escapeHtml(op)}${op === p.respuestaCorrecta ? ' <i data-lucide="check"></i>' : ''}</span>`).join('');
+
+            const opcionesStr = JSON.stringify(opts);
+
+            return `
+                <div class="pregunta-card ${preguntaEditandoId == p.id ? 'editando' : ''}" id="preg-card-${p.id}"
+                     data-pregunta-id="${p.id}"
+                     data-enunciado="${escapeHtml(p.enunciado)}"
+                     data-respuesta="${escapeHtml(p.respuestaCorrecta)}"
+                     data-opciones="${escapeHtml(opcionesStr)}"
+                     ${soloLectura ? '' : 'onclick="editarPreguntaClick(this)"'}>
+                    <div style="flex:1;">
+                        <div style="display:flex;justify-content:space-between;align-items:start;">
+                            <h4 style="margin:0 0 0.5rem 0;">Pregunta ${i + 1}: ${escapeHtml(p.enunciado)}</h4>
+                            ${soloLectura ? '' : `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();eliminarPregunta(${p.id})" style="flex-shrink:0;margin-left:0.5rem;">X</button>`}
+                        </div>
+                        <p style="color:var(--text-light);font-size:0.85rem;margin:0 0 0.5rem 0;">Correcta: <strong>${escapeHtml(p.respuestaCorrecta)}</strong></p>
+                        <div>${optsHtml}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (e) {
+        container.innerHTML = '<p style="color:var(--danger);">Error al cargar preguntas</p>';
+    }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

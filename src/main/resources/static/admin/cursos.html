@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Aprobar Cursos - Admin - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="usuarios.html">Usuarios</a>
+        <a href="cursos.html" class="active">Cursos</a>
+        <a href="planes.html">Planes estudiantes</a>
+        <a href="reportes.html">Reportes</a>
+        <a href="suscripciones.html">Suscripciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">ADMIN</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <aside class="sidebar">
+        <div class="sidebar-title">Administracion</div>
+        <a href="usuarios.html" class="sidebar-link"><span class="icon"><i data-lucide="users"></i></span> Usuarios</a>
+        <a href="roles.html" class="sidebar-link"><span class="icon"><i data-lucide="shield-check"></i></span> Roles y Permisos</a>
+        <a href="cursos.html" class="sidebar-link active"><span class="icon"><i data-lucide="file-text"></i></span> Cursos Pendientes</a>
+        <a href="planes.html" class="sidebar-link"><span class="icon"><i data-lucide="wallet"></i></span> Planes estudiantes</a>
+        <a href="../finanzas/liquidaciones.html" class="sidebar-link"><span class="icon"><i data-lucide="landmark"></i></span> Liquidaciones</a>
+        <a href="reportes.html" class="sidebar-link"><span class="icon"><i data-lucide="trending-up"></i></span> Reportes</a>
+        <a href="suscripciones.html" class="sidebar-link"><span class="icon"><i data-lucide="credit-card"></i></span> Suscripciones</a>
+        <a href="configuracion.html" class="sidebar-link"><span class="icon"><i data-lucide="settings"></i></span> Configuracion</a>
+        <a href="perfil.html" class="sidebar-link"><span class="icon"><i data-lucide="user"></i></span> Mi Perfil</a>
+    </aside>
+
+    <main class="main-content">
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+        <h1 style="margin-bottom:1.5rem;">Cursos Pendientes de Aprobacion</h1>
+
+        <div id="cursosPendientes" class="grid grid-2">
+            <div class="empty-state" style="grid-column:1/-1;">
+                <div class="icon"><i data-lucide="file-text"></i></div>
+                <h3>Cargando cursos...</h3>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuarioCursos = requireAuth(['ADMINISTRADOR', 'EDITOR']);
+const esAdminCursos = !!(usuarioCursos && (usuarioCursos.rol === 'ADMINISTRADOR'
+    || (Array.isArray(usuarioCursos.roles) && usuarioCursos.roles.indexOf('ADMINISTRADOR') !== -1)));
+if (usuarioCursos) {
+    document.getElementById('userBadge').textContent = (usuarioCursos.rol === 'ADMINISTRADOR' || (Array.isArray(usuarioCursos.roles) && usuarioCursos.roles.indexOf('ADMINISTRADOR') !== -1)) ? 'ADMIN' : (usuarioCursos.rol || 'EDITOR');
+    if (!esAdminCursos) {
+        document.querySelectorAll('.sidebar a').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (href.indexOf('cursos.html') === -1 && href.indexOf('perfil.html') === -1) a.style.display = 'none';
+        });
+        document.querySelectorAll('.navbar-nav a').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (href.indexOf('dashboard.html') === -1 && href.indexOf('cursos.html') === -1) a.style.display = 'none';
+        });
+        const titulo = document.querySelector('.main-content h1');
+        if (titulo) titulo.textContent = 'Revision de Cursos Pendientes';
+    }
+}
+cargarPendientes();
+
+async function cargarPendientes() {
+    try {
+        const cursos = await API.cursosPendientes();
+        const arr = Array.isArray(cursos) ? cursos : [];
+        const container = document.getElementById('cursosPendientes');
+        if (arr.length === 0) {
+            container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="circle-check"></i></div><h3>No hay cursos pendientes</h3><p>Todos los cursos han sido revisados</p></div>';
+            return;
+        }
+
+        // Nombres de docente: el backend ya envia docenteNombre; solo el admin
+        // puede consultar el listado completo de usuarios.
+        const usersMap = {};
+        if (esAdminCursos) {
+            try {
+                const usuarios = await API.listarUsuarios();
+                if (Array.isArray(usuarios)) usuarios.forEach(u => { usersMap[u.id] = u.nombre; });
+            } catch (e) {}
+        }
+
+        container.innerHTML = arr.map(c => {
+            const docenteId = c.idDocente || c.docente;
+            const docenteNombre = c.docenteNombre || usersMap[docenteId] || 'Docente no asignado';
+            const inactivo = c.activoCurso === false;
+            return `
+                <div class="card">
+                    <div class="card-body">
+                        <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:1rem;">
+                            <h3>${escapeHtml(c.titulo || 'Curso #' + c.id)}</h3>
+                            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;justify-content:flex-end;">
+                                <span class="badge badge-warning">Pendiente</span>
+                                <span class="badge ${Number(c.precio || 0) > 0 ? 'badge-warning' : 'badge-success'}">${formatearPrecioCurso(c.precio)}</span>
+                                ${inactivo ? '<span class="badge badge-danger">Curso inactivo</span>' : ''}
+                            </div>
+                        </div>
+                        <p style="color:var(--text-light);margin-bottom:0.5rem;"><strong>Docente:</strong> ${escapeHtml(docenteNombre)}</p>
+                        <p style="color:var(--text-light);margin-bottom:1rem;"><strong>ID de version:</strong> ${c.id}${c.idCurso ? ` &middot; Curso ${c.idCurso}` : ''}</p>
+                        ${inactivo ? '<p style="color:var(--warning);font-size:0.85rem;margin-bottom:0.75rem;">Este curso esta desactivado. Al aprobar la version se activara y quedara publicado.</p>' : ''}
+                        <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                            <a href="../cursos/detalle.html?id=${c.idCurso || c.id}&versionId=${c.id}" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="eye"></i> Revisar contenido</a>
+                            <button class="btn btn-success btn-sm" onclick="aprobar(${c.id})"><i data-lucide="check"></i> Aprobar</button>
+                            <button class="btn btn-danger btn-sm" onclick="rechazar(${c.id})"><i data-lucide="x"></i> Rechazar</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (e) {
+        document.getElementById('cursosPendientes').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar cursos</h3></div>';
+    }
+}
+
+async function aprobar(id) {
+    await API.aprobarCurso(id);
+    cargarPendientes();
+}
+
+async function rechazar(id) {
+    if (!(await preguntar('Rechazar este curso?'))) return;
+    await API.rechazarCurso(id);
+    cargarPendientes();
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Liquidaciones y Finanzas - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="liquidaciones.html" class="active">Finanzas y Liquidaciones</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">Usuario</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="layout">
+    <aside class="sidebar" id="adminSidebar" style="display:none;">
+        <div class="sidebar-title">Administracion</div>
+        <a href="../admin/usuarios.html" class="sidebar-link"><span class="icon"><i data-lucide="users"></i></span> Usuarios</a>
+        <a href="../admin/roles.html" class="sidebar-link"><span class="icon"><i data-lucide="shield-check"></i></span> Roles y Permisos</a>
+        <a href="../admin/cursos.html" class="sidebar-link"><span class="icon"><i data-lucide="file-text"></i></span> Cursos Pendientes</a>
+        <a href="../admin/planes.html" class="sidebar-link"><span class="icon"><i data-lucide="wallet"></i></span> Planes estudiantes</a>
+        <a href="liquidaciones.html" class="sidebar-link active"><span class="icon"><i data-lucide="landmark"></i></span> Liquidaciones</a>
+        <a href="../admin/reportes.html" class="sidebar-link"><span class="icon"><i data-lucide="trending-up"></i></span> Reportes</a>
+        <a href="../admin/suscripciones.html" class="sidebar-link"><span class="icon"><i data-lucide="credit-card"></i></span> Suscripciones</a>
+        <a href="../admin/configuracion.html" class="sidebar-link"><span class="icon"><i data-lucide="settings"></i></span> Configuracion</a>
+        <a href="../admin/perfil.html" class="sidebar-link"><span class="icon"><i data-lucide="user"></i></span> Mi Perfil</a>
+    </aside>
+
+    <main class="main-content">
+
+    <button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+    <h1 style="margin-bottom:0.35rem;">Liquidaciones y Finanzas</h1>
+    <p style="color:var(--text-light);margin-bottom:1rem;">Doble control financiero: quien prepara una liquidacion no puede aprobarla, y quien la aprueba no puede registrar su pago. Los pagos a docentes se registran en modo manual hasta habilitar Wompi Pagos a terceros.</p>
+
+    <div id="mensajePagina" class="alert" style="display:none;margin-bottom:1.25rem;"></div>
+
+    <div class="grid grid-4" id="resumenFinanzas" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i data-lucide="users"></i></div>
+            <div class="stat-value" id="statCreadores">0</div>
+            <div class="stat-label">Creadores</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon orange"><i data-lucide="file-clock"></i></div>
+            <div class="stat-value" id="statPreparadas">0</div>
+            <div class="stat-label">Liquidaciones preparadas</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green"><i data-lucide="check-check"></i></div>
+            <div class="stat-value" id="statAprobadas">0</div>
+            <div class="stat-label">Aprobadas pendientes de pago</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon purple"><i data-lucide="landmark"></i></div>
+            <div class="stat-value" id="statModo">MANUAL</div>
+            <div class="stat-label">Modo de pago a terceros</div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                <h2 style="margin:0;">Creadores y saldos</h2>
+                <button type="button" class="btn btn-outline btn-sm" onclick="cargarPanel()"><i data-lucide="refresh-cw"></i> Actualizar</button>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>Creador</th><th>Plan</th><th>Codigo</th><th>Corte</th><th>Saldos (COP)</th><th>Metodos</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaCreadores"><tr><td colspan="7" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.75rem;">Liquidaciones</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>ID</th><th>Creador</th><th>Corte / Periodo</th><th>Bruto</th><th>Comision</th><th>Retenciones</th><th>Neto</th><th>Estado</th><th>Control</th><th>Pago</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaLiquidaciones"><tr><td colspan="11" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h2 style="margin-bottom:0.25rem;">Metodos de cobro pendientes de verificacion</h2>
+            <p style="color:var(--text-light);font-size:0.88rem;margin-bottom:0.75rem;">Los datos sensibles estan cifrados en la base de datos; aqui solo se muestra el metodo enmascarado.</p>
+            <div class="table-wrapper">
+                <table>
+                    <thead><tr><th>ID</th><th>Creador</th><th>Tipo</th><th>Metodo enmascarado</th><th>Acciones</th></tr></thead>
+                    <tbody id="tablaMetodosPendientes"><tr><td colspan="5" style="text-align:center;color:var(--text-light);">Cargando...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="seccionAdmin" style="display:none;">
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-bottom:0.25rem;">Planes y comisiones</h2>
+                <p style="color:var(--text-light);font-size:0.88rem;margin-bottom:0.75rem;">Solo Free y Pro estan activos con recaudo centralizado; Business, Business Plus e Institucional permanecen inactivos.</p>
+                <div class="table-wrapper" style="margin-bottom:1rem;">
+                    <table>
+                        <thead><tr><th>Plan</th><th>Estado</th><th>Recaudo</th><th>Precio mensual</th><th>Precio anual</th><th>Accion</th></tr></thead>
+                        <tbody id="tablaPlanes"></tbody>
+                    </table>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>Plan</th><th>Origen de venta</th><th>Comision (%)</th><th>Accion</th></tr></thead>
+                        <tbody id="tablaReglas"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-bottom:0.25rem;">Wompi Pagos a terceros (inactivo)</h2>
+                <p style="color:var(--text-light);font-size:0.88rem;margin-bottom:0.75rem;">El pago automatico a terceros requiere activacion y credenciales propias de Wompi. El sistema queda preparado, pero las liquidaciones se siguen pagando de forma manual con doble control.</p>
+                <div id="estadoPagosTerceros" style="margin-bottom:0.75rem;color:var(--text-light);font-size:0.9rem;"></div>
+                <form id="formPagosTerceros" onsubmit="guardarConfigPagos(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem;align-items:end;">
+                    <div class="form-group" style="margin:0;">
+                        <label for="ptAmbiente">Ambiente</label>
+                        <select id="ptAmbiente" class="form-control">
+                            <option value="sandbox">Sandbox</option>
+                            <option value="produccion">Produccion</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label for="ptPrincipal">user_principal_id</label>
+                        <input type="text" id="ptPrincipal" class="form-control" maxlength="100" placeholder="Identificador de usuario principal">
+                    </div>
+                    <div class="form-group" style="margin:0;">
+                        <label for="ptApiKey">API key (se guarda cifrada)</label>
+                        <input type="password" id="ptApiKey" class="form-control" maxlength="200" autocomplete="new-password" placeholder="Dejar vacio para conservar">
+                    </div>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-outline">Guardar configuracion (inactiva)</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom:1.5rem;">
+            <div class="card-body">
+                <h2 style="margin-bottom:0.5rem;">Mantenimiento financiero</h2>
+                <p style="color:var(--text-light);font-size:0.88rem;margin-bottom:0.75rem;">Vence suscripciones, libera saldos tras la reserva de 7 dias, prepara liquidaciones en las fechas de corte y envia recordatorios. Tambien se ejecuta automaticamente cada hora.</p>
+                <button type="button" class="btn btn-primary" onclick="ejecutarMantenimiento()"><i data-lucide="play"></i> Ejecutar mantenimiento ahora</button>
+            </div>
+        </div>
+    </div>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth(['ADMINISTRADOR', 'OPERADOR_FINANCIERO', 'APROBADOR_FINANCIERO']);
+const esAdmin = !!(usuario && (usuario.rol === 'ADMINISTRADOR' || (Array.isArray(usuario.roles) && usuario.roles.indexOf('ADMINISTRADOR') !== -1)));
+const esOperador = !!(usuario && (usuario.rol === 'OPERADOR_FINANCIERO' || (Array.isArray(usuario.roles) && usuario.roles.indexOf('OPERADOR_FINANCIERO') !== -1) || esAdmin));
+const esAprobador = !!(usuario && (usuario.rol === 'APROBADOR_FINANCIERO' || (Array.isArray(usuario.roles) && usuario.roles.indexOf('APROBADOR_FINANCIERO') !== -1) || esAdmin));
+const miId = usuario ? usuario.id : 0;
+
+if (usuario) document.getElementById('userBadge').textContent = esAdmin ? 'ADMIN' : (usuario.rol || 'Usuario');
+const sidebarAdmin = document.getElementById('adminSidebar');
+if (sidebarAdmin) sidebarAdmin.style.display = esAdmin ? 'block' : 'none';
+
+let panel = null;
+
+function money(v) {
+    return '$' + Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+}
+function fecha(v) {
+    if (!v) return '-';
+    const d = new Date(String(v).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(v);
+    return d.toLocaleDateString('es-CO');
+}
+function estadoBadge(estado) {
+    const e = String(estado || '');
+    const clase = (e === 'PAGADA' || e === 'APROBADA' || e === 'VERIFICADO' || e === 'ACTIVA')
+        ? 'badge-success'
+        : (e === 'RECHAZADA' || e === 'RECHAZADO' || e === 'CANCELADA' || e === 'VENCIDA' ? 'badge-danger' : 'badge-warning');
+    return '<span class="badge ' + clase + '">' + escapeHtml(e || '-') + '</span>';
+}
+function mostrarMensaje(texto, tipo) {
+    const el = document.getElementById('mensajePagina');
+    el.className = 'alert ' + (tipo === 'error' ? 'alert-danger' : 'alert-success');
+    el.textContent = texto;
+    el.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function cargarPanel() {
+    try {
+        const data = await API.panelFinanzas();
+        if (!data || data.error) {
+            mostrarMensaje((data && data.error) || 'No se pudo cargar el panel financiero', 'error');
+            return;
+        }
+        panel = data;
+        renderizar();
+    } catch (e) {
+        mostrarMensaje('Error de conexion al cargar el panel financiero', 'error');
+    }
+}
+
+function renderizar() {
+    const creadores = Array.isArray(panel.creadores) ? panel.creadores : [];
+    const liqs = Array.isArray(panel.liquidaciones) ? panel.liquidaciones : [];
+    const metodos = Array.isArray(panel.metodosPendientes) ? panel.metodosPendientes : [];
+    const reglas = Array.isArray(panel.reglas) ? panel.reglas : [];
+    const planes = Array.isArray(panel.planes) ? panel.planes : [];
+    const pt = panel.pagosTerceros || {};
+
+    document.getElementById('statCreadores').textContent = creadores.length;
+    document.getElementById('statPreparadas').textContent = liqs.filter(l => l.estado === 'PREPARADA').length;
+    document.getElementById('statAprobadas').textContent = liqs.filter(l => l.estado === 'APROBADA').length;
+    document.getElementById('statModo').textContent = pt.modo || 'MANUAL';
+
+    document.getElementById('tablaCreadores').innerHTML = creadores.length
+        ? creadores.map(c => {
+            const disponible = Number(c.saldoDisponible || 0);
+            const puedePrep = esOperador && disponible >= 50000;
+            const boton = esOperador
+                ? `<button type="button" class="btn btn-primary btn-sm" ${puedePrep ? '' : 'disabled title="Saldo disponible menor a $50.000 o sin saldo"'} onclick="preparar(${Number(c.idUsuario)})">Preparar</button>`
+                : '<span style="color:var(--text-light);font-size:0.8rem;">Solo operador</span>';
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(c.nombre || '')}</strong><br><small style="color:var(--text-light);">${escapeHtml(c.email || '')}</small></td>
+                    <td>${escapeHtml(c.planNombre || c.planCodigo || 'Free')}</td>
+                    <td><code>${escapeHtml(c.codigoDirecto || '-')}</code></td>
+                    <td><small>Ancla: ${escapeHtml(fecha(c.fechaAncla))}</small><br><small>Proximo: <strong>${escapeHtml(fecha(c.proximoCorte))}</strong></small></td>
+                    <td>
+                        <small>Disponible: <strong>${money(c.saldoDisponible)}</strong></small><br>
+                        <small>Reserva: ${money(c.saldoPendiente)}</small><br>
+                        <small>En liquidacion: ${money(c.saldoEnLiquidacion)}</small><br>
+                        <small>Pagado: ${money(c.saldoPagado)}</small>
+                    </td>
+                    <td>${Number(c.metodosVerificados || 0) > 0 ? '<span class="badge badge-success">' + Number(c.metodosVerificados) + ' verificado(s)</span>' : '<span class="badge badge-warning">Sin metodo verificado</span>'}</td>
+                    <td>${boton}</td>
+                </tr>`;
+        }).join('')
+        : '<tr><td colspan="7" style="text-align:center;color:var(--text-light);">No hay docentes registrados.</td></tr>';
+
+    document.getElementById('tablaLiquidaciones').innerHTML = liqs.length
+        ? liqs.map(l => {
+            let acciones = '';
+            if (l.estado === 'PREPARADA' && esAprobador) {
+                if (l.idPreparadoPor && Number(l.idPreparadoPor) === Number(miId)) {
+                    acciones = '<small style="color:var(--text-light);">Doble control: preparada por ti</small>';
+                } else {
+                    acciones = `<button type="button" class="btn btn-success btn-sm" onclick="aprobar(${Number(l.idLiquidacion)})">Aprobar</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="rechazar(${Number(l.idLiquidacion)})">Rechazar</button>`;
+                }
+            } else if (l.estado === 'APROBADA' && esOperador) {
+                if (l.idAprobadoPor && Number(l.idAprobadoPor) === Number(miId)) {
+                    acciones = '<small style="color:var(--text-light);">Doble control: aprobada por ti</small>';
+                } else {
+                    acciones = `<button type="button" class="btn btn-primary btn-sm" onclick="registrarPago(${Number(l.idLiquidacion)})">Registrar pago</button>`;
+                }
+            } else {
+                acciones = '<span style="color:var(--text-light);">-</span>';
+            }
+            const control = 'Prep: ' + (l.idPreparadoPor || '-') + '<br>Aprob: ' + (l.idAprobadoPor || '-') + '<br>Pago: ' + (l.idPagadoPor || '-');
+            const pago = l.fechaPago
+                ? `${escapeHtml(fecha(l.fechaPago))}<br><small>${escapeHtml(l.referenciaPago || '')}</small>`
+                : '-';
+            return `
+                <tr>
+                    <td>${Number(l.idLiquidacion)}</td>
+                    <td>${escapeHtml(l.nombreCreador || '')}<br><small style="color:var(--text-light);">${escapeHtml(l.emailCreador || '')}</small></td>
+                    <td>${escapeHtml(fecha(l.fechaCorte))}<br><small>${escapeHtml(fecha(l.periodoInicio))} - ${escapeHtml(fecha(l.periodoFin))}</small></td>
+                    <td>${money(l.montoBruto)}</td>
+                    <td>${money(l.montoComisiones)}</td>
+                    <td>${money(l.retenciones)}</td>
+                    <td><strong>${money(l.montoNeto)}</strong></td>
+                    <td>${estadoBadge(l.estado)}${l.observacion ? '<br><small style="color:var(--text-light);">' + escapeHtml(l.observacion) + '</small>' : ''}</td>
+                    <td><small>${control}</small></td>
+                    <td><small>${escapeHtml(l.metodoResumen || 'Sin metodo')}</small><br><small>${pago}</small></td>
+                    <td>${acciones}</td>
+                </tr>`;
+        }).join('')
+        : '<tr><td colspan="11" style="text-align:center;color:var(--text-light);">No hay liquidaciones registradas.</td></tr>';
+
+    document.getElementById('tablaMetodosPendientes').innerHTML = metodos.length
+        ? metodos.map(m => `
+            <tr>
+                <td>${Number(m.id)}</td>
+                <td>${escapeHtml(m.creadorNombre || '')}<br><small style="color:var(--text-light);">${escapeHtml(m.creadorEmail || '')}</small></td>
+                <td>${escapeHtml(m.tipo || '')}</td>
+                <td>${escapeHtml(m.resumen || '')}</td>
+                <td>
+                    ${esOperador ? `<button type="button" class="btn btn-success btn-sm" onclick="verificarMetodo(${Number(m.id)}, true)">Verificar</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="verificarMetodo(${Number(m.id)}, false)">Rechazar</button>` : '<small style="color:var(--text-light);">Solo operador</small>'}
+                </td>
+            </tr>`).join('')
+        : '<tr><td colspan="5" style="text-align:center;color:var(--text-light);">No hay metodos pendientes de verificacion.</td></tr>';
+
+    // Seccion admin
+    const secAdmin = document.getElementById('seccionAdmin');
+    secAdmin.style.display = esAdmin ? 'block' : 'none';
+    if (esAdmin) {
+        document.getElementById('tablaPlanes').innerHTML = planes.map(p => {
+            const editable = !!p.activo;
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(p.nombre)}</strong><br><small style="color:var(--text-light);">${escapeHtml(p.codigo)}</small></td>
+                    <td>${p.activo ? '<span class="badge badge-success">Activo</span>' : '<span class="badge badge-danger">Inactivo</span>'}</td>
+                    <td>${escapeHtml(p.recaudo || '-')}</td>
+                    <td>${editable ? `<input type="number" id="plan-${Number(p.id)}-mensual" class="form-control" min="0" step="1" value="${Number(p.precioMensual || 0)}" style="max-width:150px;">` : money(p.precioMensual)}</td>
+                    <td>${editable ? `<input type="number" id="plan-${Number(p.id)}-anual" class="form-control" min="0" step="1" value="${Number(p.precioAnual || 0)}" style="max-width:150px;">` : money(p.precioAnual)}</td>
+                    <td>${editable ? `<button type="button" class="btn btn-outline btn-sm" onclick="guardarPlan(${Number(p.id)})">Guardar</button>` : '-'}</td>
+                </tr>`;
+        }).join('');
+        document.getElementById('tablaReglas').innerHTML = reglas.length
+            ? reglas.map(r => `
+                <tr>
+                    <td>${escapeHtml(r.plan || '')} (${escapeHtml(r.codigoPlan || '')})</td>
+                    <td>${escapeHtml(r.origen || '')}</td>
+                    <td><input type="number" id="regla-${Number(r.idRegla)}" class="form-control" min="0" max="100" step="0.01" value="${Number(r.porcentaje || 0)}" style="max-width:140px;"> %</td>
+                    <td><button type="button" class="btn btn-outline btn-sm" onclick="guardarRegla(${Number(r.idRegla)})">Guardar</button></td>
+                </tr>`).join('')
+            : '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Sin reglas activas.</td></tr>';
+        document.getElementById('estadoPagosTerceros').textContent = pt.mensaje || 'Configuracion inactiva.';
+        const selAmb = document.getElementById('ptAmbiente');
+        if (pt.ambiente && (pt.ambiente === 'sandbox' || pt.ambiente === 'produccion')) selAmb.value = pt.ambiente;
+        document.getElementById('ptPrincipal').value = pt.userPrincipalId || '';
+        document.getElementById('ptApiKey').placeholder = pt.hasApiKey ? 'API key guardada (dejar vacio para conservar)' : 'Sin API key guardada';
+    }
+}
+
+async function preparar(idUsuario) {
+    const res = await API.prepararLiquidacion(idUsuario);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo preparar la liquidacion', 'error'); return; }
+    mostrarMensaje('Liquidacion preparada correctamente. Requiere aprobacion de otro usuario.', 'ok');
+    await cargarPanel();
+}
+
+async function aprobar(id) {
+    if (!confirm('Aprobar esta liquidacion? Queda pendiente de registro de pago por otro usuario.')) return;
+    const res = await API.aprobarLiquidacion(id);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo aprobar', 'error'); return; }
+    mostrarMensaje('Liquidacion aprobada.', 'ok');
+    await cargarPanel();
+}
+
+async function rechazar(id) {
+    const motivo = prompt('Motivo del rechazo de la liquidacion:');
+    if (!motivo || !motivo.trim()) return;
+    const res = await API.rechazarLiquidacion(id, motivo.trim());
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo rechazar', 'error'); return; }
+    mostrarMensaje('Liquidacion rechazada; los movimientos quedan disponibles para un nuevo corte.', 'ok');
+    await cargarPanel();
+}
+
+async function registrarPago(id) {
+    const ref = prompt('Referencia del pago manual (transferencia, Nequi, Bre-B, etc.):');
+    if (!ref || !ref.trim()) return;
+    const comprobante = prompt('URL o soporte del comprobante (opcional):') || '';
+    const observacion = prompt('Observacion (opcional):') || '';
+    const res = await API.registrarPagoLiquidacion({
+        idLiquidacion: id,
+        referenciaPago: ref.trim(),
+        comprobanteUrl: comprobante.trim(),
+        observacion: observacion.trim()
+    });
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo registrar el pago', 'error'); return; }
+    mostrarMensaje('Pago registrado. La liquidacion quedo marcada como PAGADA.', 'ok');
+    await cargarPanel();
+}
+
+async function verificarMetodo(id, verificado) {
+    let motivo = '';
+    if (!verificado) {
+        motivo = prompt('Motivo del rechazo del metodo de cobro:');
+        if (!motivo || !motivo.trim()) return;
+    } else if (!confirm('Verificar este metodo de cobro?')) {
+        return;
+    }
+    const res = await API.verificarMetodoCobro(id, verificado, motivo);
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo actualizar el metodo', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Metodo actualizado', 'ok');
+    await cargarPanel();
+}
+
+async function guardarPlan(idPlan) {
+    const mensual = document.getElementById('plan-' + idPlan + '-mensual').value;
+    const anual = document.getElementById('plan-' + idPlan + '-anual').value;
+    const res = await API.actualizarPlanCreador({ idPlan, precioMensual: mensual, precioAnual: anual });
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo guardar el plan', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Plan actualizado', 'ok');
+    await cargarPanel();
+}
+
+async function guardarRegla(idRegla) {
+    const porcentaje = document.getElementById('regla-' + idRegla).value;
+    const res = await API.actualizarReglaComision({ idRegla, porcentaje });
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo guardar la regla', 'error'); return; }
+    mostrarMensaje(res.mensaje || 'Regla actualizada', 'ok');
+    await cargarPanel();
+}
+
+async function guardarConfigPagos(ev) {
+    ev.preventDefault();
+    const res = await API.guardarConfigPagosTerceros({
+        ambiente: document.getElementById('ptAmbiente').value,
+        userPrincipalId: document.getElementById('ptPrincipal').value.trim(),
+        apiKey: document.getElementById('ptApiKey').value
+    });
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo guardar la configuracion', 'error'); return; }
+    document.getElementById('ptApiKey').value = '';
+    mostrarMensaje(res.mensaje || 'Configuracion guardada (pago automatico inactivo).', 'ok');
+    await cargarPanel();
+}
+
+async function ejecutarMantenimiento() {
+    const res = await API.ejecutarMantenimientoFinanciero();
+    if (!res || res.error) { mostrarMensaje((res && res.error) || 'No se pudo ejecutar el mantenimiento', 'error'); return; }
+    mostrarMensaje('Mantenimiento ejecutado: ' + JSON.stringify(res), 'ok');
+    await cargarPanel();
+}
+
+cargarPanel();
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>

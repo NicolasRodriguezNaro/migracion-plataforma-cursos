@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="../img/brand/avatar_favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/favicon_32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../img/brand/favicon_16.png">
+    <link rel="apple-touch-icon" href="../img/brand/avatar_192.png">
+    <title>Mis Cursos - Docente - ProyectaSaber</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+
+<nav class="navbar">
+    <a class="navbar-brand" href="../dashboard.html" aria-label="ProyectaSaber - Inicio"><span class="brand-logo" aria-hidden="true"><img class="logo-light" src="../img/brand/logo_principal.svg" alt="" width="169" height="34"><img class="logo-dark" src="../img/brand/logo_negativo.svg" alt="" width="169" height="34"></span></a>
+    <div class="navbar-nav">
+        <a href="../dashboard.html">Dashboard</a>
+        <a href="mis-cursos.html" class="active">Mis Cursos</a>
+        <a href="estudiantes.html">Estudiantes</a>
+        <a href="../docente/reportes.html">Reportes</a>
+        <a href="../docente/perfil.html">Mi Perfil</a>
+    </div>
+    <div class="navbar-actions">
+        <span class="user-badge" id="userBadge">DOCENTE</span>
+        <a href="#" onclick="logout()" class="btn btn-outline btn-sm">Salir</a>
+    </div>
+</nav>
+
+<div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <div>
+<button type="button" class="btn-volver" onclick="volverAtras('../dashboard.html')"><i data-lucide="arrow-left"></i> Volver</button>
+            <h1>Mis Cursos</h1>
+            <p style="color:var(--text-light);">Gestiona el contenido de tus cursos</p>
+        </div>
+        <a href="crear.html" class="btn btn-primary">+ Crear Curso</a>
+    </div>
+
+    <div class="grid grid-2" id="gridMisCursos">
+        <div class="empty-state" style="grid-column:1/-1;">
+            <div class="icon"><i data-lucide="book-open"></i></div>
+            <h3>Cargando tus cursos...</h3>
+        </div>
+    </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+const usuario = requireAuth(['DOCENTE', 'COLABORADOR_ACADEMICO']);
+const esColaborador = !!(usuario && (usuario.rol === 'COLABORADOR_ACADEMICO'
+    || (Array.isArray(usuario.roles) && usuario.roles.indexOf('COLABORADOR_ACADEMICO') !== -1)));
+if (usuario) {
+    document.getElementById('userBadge').textContent = usuario.rol || 'DOCENTE';
+    if (esColaborador) {
+        document.querySelector('h1').textContent = 'Cursos Asignados';
+        const p = document.querySelector('h1 + p');
+        if (p) p.textContent = 'Edita el contenido academico de los cursos que tienes asignados';
+        const btnCrear = document.querySelector('a[href="crear.html"].btn-primary');
+        if (btnCrear) btnCrear.style.display = 'none';
+        document.querySelectorAll('.navbar-nav a').forEach(a => {
+            const href = a.getAttribute('href') || '';
+            if (href.indexOf('estudiantes.html') !== -1 || href.indexOf('reportes.html') !== -1 || href.indexOf('perfil.html') !== -1) a.style.display = 'none';
+        });
+    }
+}
+
+cargarMisCursos();
+
+async function cargarMisCursos() {
+    try {
+        const cursos = esColaborador ? await API.cursosAsignados() : await API.buscarCursosDocente(usuario.id);
+        const arr = Array.isArray(cursos) ? cursos : [];
+        const container = document.getElementById('gridMisCursos');
+        if (arr.length === 0) {
+            container.innerHTML = esColaborador
+                ? '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="book-open"></i></div><h3>No tienes cursos asignados</h3><p>Un administrador debe asignarte un curso con el rol COLABORADOR_ACADEMICO.</p></div>'
+                : '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="book-open"></i></div><h3>Aun no has creado cursos</h3><a href="crear.html" class="btn btn-primary" style="margin-top:1rem;">Crear mi primer curso</a></div>';
+            return;
+        }
+
+        const tarjetas = [];
+        for (const c of arr) {
+            let versiones = [];
+            try {
+                const vs = await API.listarCursoVersiones(c.id || c.idCurso);
+                if (Array.isArray(vs)) versiones = vs;
+            } catch (e) {}
+            const publicada = versiones.filter(v => v.estado === 'APROBADO')
+                .sort((a, b) => b.numeroVersion - a.numeroVersion)[0] || null;
+            const trabajo = versiones.filter(v => v.estado !== 'APROBADO')
+                .sort((a, b) => b.numeroVersion - a.numeroVersion)[0] || null;
+            if (publicada) tarjetas.push({ curso: c, version: publicada, esPublicada: true });
+            if (trabajo) tarjetas.push({ curso: c, version: trabajo, esPublicada: false });
+            if (!publicada && !trabajo) tarjetas.push({ curso: c, version: null, esPublicada: true });
+        }
+
+        container.innerHTML = tarjetas.map(({ curso: c, version: v, esPublicada }) => {
+            const id = c.id || c.idCurso;
+            const activo = c.activo !== false;
+            const estado = v ? v.estado : (c.estado || 'BORRADOR');
+            const etiqueta = estado === 'APROBADO' ? 'Publicado' : (estado === 'PENDIENTE' ? 'En revision' : 'Borrador');
+            const claseBadge = estado === 'APROBADO' ? 'badge-success' : (estado === 'PENDIENTE' ? 'badge-primary' : 'badge-warning');
+            const titulo = v ? v.titulo : (c.titulo || 'Sin titulo');
+            const descripcion = v ? v.descripcion : c.descripcion;
+            const numVersion = v ? v.numeroVersion : 1;
+            return `
+            <div class="card">
+                <div class="course-img" style="background:var(--hero-grad);"><i data-lucide="book-open"></i></div>
+                <div class="card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.5rem;">
+                        <h3>${escapeHtml(titulo)}</h3>
+                        <div style="display:flex;gap:0.25rem;flex-wrap:wrap;justify-content:flex-end;">
+                            <span class="badge ${claseBadge}">${etiqueta}</span>
+                            <span class="badge">Version ${numVersion}</span>
+                            <span class="badge ${Number(c.precio || 0) > 0 ? 'badge-warning' : 'badge-success'}">${formatearPrecioCurso(c.precio)}</span>
+                            ${esPublicada ? `<span class="badge ${activo ? 'badge-success' : 'badge-danger'}">${activo ? 'Activo' : 'Inactivo'}</span>` : ''}
+                        ${esColaborador ? `<span class="badge badge-primary">Colaborador</span>` : ''}
+                        </div>
+                    </div>
+                    <p style="color:var(--text-light);font-size:0.85rem;margin-bottom:0.5rem;">${descripcion ? escapeHtml(descripcion.substring(0, 60)) + '...' : 'Sin descripcion'}</p>
+                    ${c.fechaCreacion ? `<p style="color:var(--text-light);font-size:0.75rem;margin-bottom:1rem;"><i data-lucide="calendar"></i> Creado: ${formatMesAnio(c.fechaCreacion)}</p>` : '<div style="margin-bottom:0.5rem;"></div>'}
+                    ${!esPublicada && !activo ? '<p style="color:var(--warning);font-size:0.8rem;margin-bottom:0.5rem;">El curso esta inactivo. Al aprobarse esta version se activara y quedara publicado.</p>' : ''}
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <a href="gestionar.html?id=${id}" class="btn btn-primary btn-sm">Gestionar Contenido</a>
+                        ${esPublicada ? `<a href="detalle.html?id=${id}" class="btn btn-outline btn-sm">Ver como Estudiante</a>` : ''}
+                        ${estado === 'BORRADOR' ? `<button class="btn btn-success btn-sm" onclick="enviarARevision(${v ? v.id : 0})">Enviar a revision</button>` : ''}
+                        ${!esColaborador && esPublicada ? (activo
+                            ? `<button class="btn btn-danger btn-sm" onclick="cambiarEstadoCurso(${id}, false)">Desactivar</button>`
+                            : `<button class="btn btn-success btn-sm" onclick="cambiarEstadoCurso(${id}, true)">Activar</button>`) : ''}
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        document.getElementById('gridMisCursos').innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon"><i data-lucide="triangle-alert"></i></div><h3>Error al cargar cursos</h3></div>';
+    }
+}
+
+async function enviarARevision(cursoVersionId) {
+    if (!(await preguntar('Guardar los cambios y enviar este curso a revision de aprobacion? Mientras este en revision no podras editarlo.'))) return;
+    try {
+        const res = await API.enviarCursoARevision(cursoVersionId);
+        if (res.mensaje) {
+            alert(res.mensaje);
+            cargarMisCursos();
+        } else {
+            alert(res.error || 'No se pudo enviar a revision');
+        }
+    } catch (e) {
+        alert('Error de conexion');
+    }
+}
+
+async function cambiarEstadoCurso(id, activar) {
+    const msg = activar
+        ? 'Activar este curso? Volvera a aparecer en el catalogo publico.'
+        : 'Desactivar este curso? Los estudiantes NO inscritos dejaran de verlo, pero los ya inscritos podran continuar.';
+    if (!(await preguntar(msg))) return;
+    try {
+        const res = activar ? await API.activarCurso(id) : await API.desactivarCurso(id);
+        if (res.mensaje) cargarMisCursos();
+        else alert(res.error || 'No se pudo cambiar el estado');
+    } catch (e) { alert('Error de conexion'); }
+}
+</script>
+
+    <script src="../js/vendor/lucide.min.js"></script>
+    <script src="../js/ui.js"></script>
+</body>
+</html>
