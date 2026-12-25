@@ -155,6 +155,15 @@ public class AutorizacionDAO {
                 versionId, cursoId);
     }
 
+    public boolean esColaboradorDeCurso(int idUsuario, int idCurso) {
+        return existe("SELECT 1 FROM usuario_rol ur "
+                + "JOIN rol r ON r.id_rol = ur.id_rol "
+                + "WHERE ur.id_usuario = ? AND ur.activo_usuario_rol = 1 "
+                + "AND r.codigo_rol = 'COLABORADOR_ACADEMICO' AND r.activo_rol = 1 "
+                + "AND ur.ambito_usuario_rol = 'CURSO' AND ur.id_ambito_usuario_rol = ? LIMIT 1",
+                idUsuario, idCurso);
+    }
+
     public Integer versionAprobadaDeCurso(int cursoId) {
         return entero("SELECT id_curso_version FROM curso_version "
                 + "WHERE id_curso = ? AND estado_curso_version = 'APROBADO' "

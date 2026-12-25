@@ -15,7 +15,6 @@ import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.TipoRecurso;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.service.RecursoMultimediaJpaService.ResultadoGuardado;
 import proyectasaber.util.LogUtil;
 
@@ -51,7 +50,7 @@ public class CursoService {
     private final TemaService temaService;
     private final RecursoMultimediaJpaService recursoJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
-    private final RolDAO rolDAO = new RolDAO();
+    private final RolJpaService rolJpaService;
     private final AlmacenamientoService almacenamiento;
 
     public CursoService(AlmacenamientoService almacenamiento,
@@ -59,13 +58,15 @@ public class CursoService {
                         TemaService temaService,
                         CursoJpaService cursoJpaService,
                         CursoVersionService versionService,
-                        RecursoMultimediaJpaService recursoJpaService) {
+                        RecursoMultimediaJpaService recursoJpaService,
+                        RolJpaService rolJpaService) {
         this.almacenamiento = almacenamiento;
         this.moduloService = moduloService;
         this.temaService = temaService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.recursoJpaService = recursoJpaService;
+        this.rolJpaService = rolJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -180,7 +181,7 @@ public class CursoService {
     }
 
     public String cursosAsignadosJson(int uid) {
-        List<Integer> idsCursos = rolDAO.listarCursosAsignados(uid);
+        List<Integer> idsCursos = rolJpaService.listarCursosAsignados(uid);
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
         for (Integer idCurso : idsCursos) {

@@ -11,8 +11,8 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.service.RolJpaService;
 import proyectasaber.service.SesionService;
 
 import java.io.IOException;
@@ -43,10 +43,11 @@ public class AuthFilter extends OncePerRequestFilter {
 
     private final SesionService sesionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final RolDAO rolDAO = new RolDAO();
+    private final RolJpaService rolJpaService;
 
-    public AuthFilter(SesionService sesionService) {
+    public AuthFilter(SesionService sesionService, RolJpaService rolJpaService) {
         this.sesionService = sesionService;
+        this.rolJpaService = rolJpaService;
     }
 
     @Override
@@ -115,8 +116,8 @@ public class AuthFilter extends OncePerRequestFilter {
         }
 
         String rol = usuario.rolUsuario != null ? usuario.rolUsuario.name() : "";
-        Set<String> roles = rolDAO.rolesDeUsuario(usuario.getIdUsuario());
-        Set<String> permisos = rolDAO.permisosDeUsuario(usuario.getIdUsuario());
+        Set<String> roles = rolJpaService.rolesDeUsuario(usuario.getIdUsuario());
+        Set<String> permisos = rolJpaService.permisosDeUsuario(usuario.getIdUsuario());
         req.setAttribute(ATTR_USUARIO_ID, usuario.getIdUsuario());
         req.setAttribute(ATTR_USUARIO_ROL, rol);
         req.setAttribute(ATTR_ROLES, roles);

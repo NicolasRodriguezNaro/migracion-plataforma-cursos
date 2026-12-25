@@ -20,7 +20,6 @@ import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.util.LogUtil;
@@ -50,17 +49,19 @@ public class UsuarioService {
     private final SesionService sesionService;
     private final IntentoLoginService intentoLoginService;
     private final LimiteAccionService limiteAccionService;
-    private final RolDAO rolDAO = new RolDAO();
+    private final RolJpaService rolJpaService;
     private final PlanSuscripcionService planSuscripcionService;
 
     public UsuarioService(PlanSuscripcionService planSuscripcionService,
                           SesionService sesionService,
                           IntentoLoginService intentoLoginService,
-                          LimiteAccionService limiteAccionService) {
+                          LimiteAccionService limiteAccionService,
+                          RolJpaService rolJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.sesionService = sesionService;
         this.intentoLoginService = intentoLoginService;
         this.limiteAccionService = limiteAccionService;
+        this.rolJpaService = rolJpaService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -133,7 +134,7 @@ public class UsuarioService {
     public String rolesJson(int idUsuario) {
         StringBuilder sb = new StringBuilder("[");
         int i = 0;
-        for (String r : rolDAO.rolesDeUsuario(idUsuario)) {
+        for (String r : rolJpaService.rolesDeUsuario(idUsuario)) {
             if (i++ > 0) sb.append(',');
             sb.append('"').append(escapeJson(r)).append('"');
         }

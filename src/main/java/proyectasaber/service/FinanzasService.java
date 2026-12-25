@@ -29,7 +29,6 @@ import proyectasaber.domain.JsonWriter;
 import proyectasaber.domain.SecretosUtil;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.repository.jdbc.FinanzasDAO;
-import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.service.ServicioPagosWompi.TransaccionWompi;
 
 /**
@@ -113,7 +112,7 @@ public class FinanzasService {
     }
 
     private final FinanzasDAO dao = new FinanzasDAO();
-    private final RolDAO rolDAO = new RolDAO();
+    private final RolJpaService rolJpaService;
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
     private final ServicioPagosWompi wompi = new ServicioPagosWompi();
@@ -121,10 +120,12 @@ public class FinanzasService {
 
     public FinanzasService(ConfiguracionPagosWompiService configuracionPagosWompiService,
                            CursoJpaService cursoJpaService,
-                           CursoVersionService versionService) {
+                           CursoVersionService versionService,
+                           RolJpaService rolJpaService) {
         this.configuracionPagosWompiService = configuracionPagosWompiService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.rolJpaService = rolJpaService;
     }
 
     // ------------------------------------------------------------------
@@ -344,7 +345,7 @@ public class FinanzasService {
         if (curso.idDocente == idComprador) {
             throw new ErrorNegocio("No puedes comprar tu propio curso");
         }
-        if (!rolDAO.tieneRol(curso.idDocente, "DOCENTE")) {
+        if (!rolJpaService.tieneRol(curso.idDocente, "DOCENTE")) {
             throw new ErrorNegocio("El curso no tiene un docente titular valido");
         }
 
@@ -667,7 +668,7 @@ public class FinanzasService {
 
     public CheckoutSuscripcion crearCheckoutSuscripcion(int idUsuario, String codigoPlan,
             String periodo, String ip) throws ErrorNegocio, ErrorPermiso, SQLException {
-        if (!rolDAO.tieneRol(idUsuario, "DOCENTE")) {
+        if (!rolJpaService.tieneRol(idUsuario, "DOCENTE")) {
             throw new ErrorPermiso("Solo los docentes pueden contratar planes de creador");
         }
         String codigo = codigoPlan == null ? "PRO" : codigoPlan.trim().toUpperCase(Locale.ROOT);

@@ -4,7 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Set;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.RolDAO;
 
 /**
  * Reglas centrales de autorizacion. La identidad siempre sale del request
@@ -13,7 +12,6 @@ import proyectasaber.repository.jdbc.RolDAO;
 public final class Autorizacion {
 
     private static final AutorizacionDAO DAO = new AutorizacionDAO();
-    private static final RolDAO ROLES = new RolDAO();
 
     private Autorizacion() {
     }
@@ -39,7 +37,7 @@ public final class Autorizacion {
 
     public static boolean esColaboradorDeCurso(int cursoId, HttpServletRequest req) {
         Integer uid = usuarioId(req);
-        return uid != null && ROLES.esColaboradorDeCurso(uid, cursoId);
+        return uid != null && DAO.esColaboradorDeCurso(uid, cursoId);
     }
 
     public static boolean puedeGestionarCurso(int cursoId, HttpServletRequest req) {
@@ -82,7 +80,7 @@ public final class Autorizacion {
     private static boolean colaboradorEnVersion(Integer uid, int versionId) {
         if (uid == null) return false;
         Integer cursoId = DAO.cursoDeVersion(versionId);
-        return cursoId != null && ROLES.esColaboradorDeCurso(uid, cursoId);
+        return cursoId != null && DAO.esColaboradorDeCurso(uid, cursoId);
     }
 
     public static boolean duenoVersion(int versionId, HttpServletRequest req) {

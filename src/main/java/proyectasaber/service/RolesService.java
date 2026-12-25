@@ -3,7 +3,6 @@ package proyectasaber.service;
 import org.springframework.stereotype.Service;
 import proyectasaber.config.Conexion;
 import proyectasaber.domain.PasswordUtil;
-import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.sql.Connection;
@@ -25,8 +24,12 @@ public class RolesService {
             "COLABORADOR_ACADEMICO", "EDITOR", "OPERADOR_FINANCIERO",
             "APROBADOR_FINANCIERO", "SOPORTE"));
 
-    private final RolDAO rolDAO = new RolDAO();
+    private final RolJpaService rolJpaService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+
+    public RolesService(RolJpaService rolJpaService) {
+        this.rolJpaService = rolJpaService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -35,10 +38,10 @@ public class RolesService {
     // ---------- Lecturas (GET) ----------
 
     public String rolesJson() {
-        List<RolDAO.RolInfo> roles = rolDAO.listarRoles();
+        List<RolJpaService.RolInfo> roles = rolJpaService.listarRoles();
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < roles.size(); i++) {
-            RolDAO.RolInfo r = roles.get(i);
+            RolJpaService.RolInfo r = roles.get(i);
             if (i > 0) sb.append(',');
             sb.append("{\"id\":").append(r.idRol)
               .append(",\"codigo\":\"").append(esc(r.codigo))
@@ -50,10 +53,10 @@ public class RolesService {
     }
 
     public String usuariosJson() {
-        List<RolDAO.UsuarioRoles> usuarios = rolDAO.listarUsuariosConRoles();
+        List<RolJpaService.UsuarioRoles> usuarios = rolJpaService.listarUsuariosConRoles();
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < usuarios.size(); i++) {
-            RolDAO.UsuarioRoles u = usuarios.get(i);
+            RolJpaService.UsuarioRoles u = usuarios.get(i);
             if (i > 0) sb.append(',');
             sb.append("{\"id\":").append(u.idUsuario)
               .append(",\"nombre\":\"").append(esc(u.nombre))
@@ -63,7 +66,7 @@ public class RolesService {
               .append(",\"correoVerificado\":").append(u.correoVerificado)
               .append(",\"roles\":[");
             for (int j = 0; j < u.roles.size(); j++) {
-                RolDAO.RolAsignado ra = u.roles.get(j);
+                RolJpaService.RolAsignado ra = u.roles.get(j);
                 if (j > 0) sb.append(',');
                 sb.append("{\"idUsuarioRol\":").append(ra.idUsuarioRol)
                   .append(",\"codigo\":\"").append(esc(ra.codigo))
@@ -102,7 +105,7 @@ public class RolesService {
     // ---------- Altas y cambios (POST) ----------
 
     public Resultado asignar(int idUsuario, String codigoRol, String idCursoParam, Integer asignadoPor) {
-        int idRol = rolDAO.idRolPorCodigo(codigoRol);
+        int idRol = rolJpaService.idRolPorCodigo(codigoRol);
         if (idRol <= 0) {
             return new Resultado(400, "{\"error\":\"Rol no valido\"}");
         }
@@ -115,14 +118,14 @@ public class RolesService {
             ambito = "CURSO";
             idAmbito = Integer.parseInt(idCursoParam);
         }
-        boolean ok = rolDAO.asignarRol(idUsuario, idRol, ambito, idAmbito, asignadoPor);
+        boolean ok = rolJpaService.asignarRol(idUsuario, idRol, ambito, idAmbito, asignadoPor);
         return new Resultado(ok ? 200 : 400, ok
                 ? "{\"mensaje\":\"Rol asignado\"}"
                 : "{\"error\":\"No se pudo asignar el rol\"}");
     }
 
     public Resultado revocar(int idUsuarioRol) {
-        boolean ok = rolDAO.revocarRol(idUsuarioRol);
+        boolean ok = rolJpaService.revocarRol(idUsuarioRol);
         return new Resultado(ok ? 200 : 400, ok
                 ? "{\"mensaje\":\"Rol revocado\"}"
                 : "{\"error\":\"No se pudo revocar el rol\"}");
@@ -153,7 +156,7 @@ public class RolesService {
         if (usuarioDAO.buscarPorEmail(email) != null) {
             return new Resultado(409, "{\"error\":\"El correo ya esta registrado\"}");
         }
-        boolean ok = rolDAO.crearUsuarioInterno(nombre, email, PasswordUtil.hashear(contrasena), rol, idCurso);
+        boolean ok = rolJpaService.crearUsuarioInterno(nombre, email, PasswordUtil.hashear(contrasena), rol, idCurso);
         return new Resultado(ok ? 200 : 400, ok
                 ? "{\"mensaje\":\"Usuario interno creado\"}"
                 : "{\"error\":\"No se pudo crear el usuario interno\"}");

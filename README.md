@@ -180,10 +180,14 @@ los recursos sean validos.
     `RecursoMultimediaJpaService` + `RecursoMultimediaRepository`;
     `guardarConCuota` conserva la transaccion JDBC con bloqueo del docente y
     control de cuota.
-- Pendientes (siguen con los DAOs JDBC): usuarios/roles, perfiles
-  (administrador, docente, estudiante y autodidacta),
-  finanzas/pagos/facturas/suscripciones, resumen global, sesion oral, mensajes
-  de conversacion y recuperacion de contrasena.
+  - Roles y permisos (`rol`, `usuario_rol`, `rol_permiso`, `permiso`):
+    `RolJpaService` + `RolSistemaRepository`; el alta de usuarios internos
+    conserva la transaccion JDBC y `AutorizacionDAO` mantiene la consulta
+    auxiliar de colaborador academico.
+- Pendientes (siguen con los DAOs JDBC): usuarios y perfiles (administrador,
+  docente, estudiante y autodidacta), finanzas/pagos/facturas/suscripciones,
+  resumen global, sesion oral, mensajes de conversacion y recuperacion de
+  contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.
