@@ -162,6 +162,9 @@ los recursos sean validos.
   - Configuracion de pagos Wompi (`servicio_pagos_wompi`):
     `ConfiguracionPagosWompiService` + repositorio (secretos cifrados con
     `SecretoCifradoConverter`); `ServicioPagosWompi` recarga desde el servicio.
+  - Control de intentos y limites (`intento_login`): `IntentoLoginService`,
+    `LimiteAccionService` e `IntentoLoginRepository` (SQL nativo transaccional
+    equivalente al DAO original).
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
   perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,

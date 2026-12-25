@@ -20,8 +20,6 @@ import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.IntentoLoginDAO;
-import proyectasaber.repository.jdbc.LimiteAccionDAO;
 import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
@@ -50,14 +48,19 @@ public class UsuarioService {
 
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final SesionService sesionService;
-    private final IntentoLoginDAO intentoLoginDAO = new IntentoLoginDAO();
+    private final IntentoLoginService intentoLoginService;
+    private final LimiteAccionService limiteAccionService;
     private final RolDAO rolDAO = new RolDAO();
     private final PlanSuscripcionService planSuscripcionService;
 
     public UsuarioService(PlanSuscripcionService planSuscripcionService,
-                          SesionService sesionService) {
+                          SesionService sesionService,
+                          IntentoLoginService intentoLoginService,
+                          LimiteAccionService limiteAccionService) {
         this.planSuscripcionService = planSuscripcionService;
         this.sesionService = sesionService;
+        this.intentoLoginService = intentoLoginService;
+        this.limiteAccionService = limiteAccionService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -146,7 +149,7 @@ public class UsuarioService {
         String claveLocal = TokenUtil.hashToken("login:" + emailNormalizado + "|" + ipIntento);
         String claveCuenta = TokenUtil.hashToken("cuenta:" + emailNormalizado);
         String claveIp = TokenUtil.hashToken("ip:" + ipIntento);
-        intentoLoginDAO.limpiarAntiguos(LIMPIEZA_MS);
+        intentoLoginService.limpiarAntiguos(LIMPIEZA_MS);
 
         Usuario u = usuarioDAO.buscarPorEmail(loginEmail.trim());
         boolean credencialesOk = false;
@@ -173,9 +176,9 @@ public class UsuarioService {
 
         if (credencialesOk) {
             // Una clave correcta limpia los contadores antes de validar el estado de la cuenta.
-            intentoLoginDAO.limpiar(claveLocal);
-            intentoLoginDAO.limpiar(claveCuenta);
-            intentoLoginDAO.limpiar(claveIp);
+            intentoLoginService.limpiar(claveLocal);
+            intentoLoginService.limpiar(claveCuenta);
+            intentoLoginService.limpiar(claveIp);
             if (!u.correoVerificadoUsuario
                     && ConfiguracionBD.requiereVerificacionCorreo(u.rolUsuario != null ? u.rolUsuario.name() : null)) {
                 return new ResultadoLogin(200,
@@ -220,7 +223,7 @@ public class UsuarioService {
         }
 
         try {
-            boolean bloqueado = intentoLoginDAO.registrarFallosYEstaBloqueado(
+            boolean bloqueado = intentoLoginService.registrarFallosYEstaBloqueado(
                     claveLocal, claveCuenta, claveIp,
                     MAX_LOCAL, MAX_CUENTA, MAX_IP, VENTANA_MS);
             if (bloqueado) {
@@ -280,9 +283,8 @@ public class UsuarioService {
         String claveEmail = TokenUtil.hashToken("verif:email:" + emailNorm);
         String claveIp = TokenUtil.hashToken("verif:ip:" + ipCliente);
         long ventana = 15L * 60L * 1000L;
-        LimiteAccionDAO limite = new LimiteAccionDAO();
         try {
-            boolean permitido = limite.permitirYRegistrar(
+            boolean permitido = limiteAccionService.permitirYRegistrar(
                     claveEmail, 3, ventana, 60_000L,
                     claveIp, 10, ventana);
             if (!permitido) {
@@ -349,7 +351,7 @@ public class UsuarioService {
         String claveRegIp = TokenUtil.hashToken("registro:ip:" + ipCliente);
         long ventanaRegistro = 24L * 60L * 60L * 1000L;
         try {
-            boolean permitido = new LimiteAccionDAO().permitirYRegistrar(
+            boolean permitido = limiteAccionService.permitirYRegistrar(
                     claveRegEmail, 4, ventanaRegistro, 0L,
                     claveRegIp, 4, ventanaRegistro);
             if (!permitido) {

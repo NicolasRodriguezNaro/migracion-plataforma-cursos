@@ -5,7 +5,6 @@ import proyectasaber.domain.JsonUtil;
 import proyectasaber.domain.LoginConcurrencyGuard;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.TokenUtil;
-import proyectasaber.repository.jdbc.LimiteAccionDAO;
 import proyectasaber.repository.jdbc.RecuperacionContrasenaDAO;
 import org.springframework.stereotype.Service;
 
@@ -43,9 +42,12 @@ public class RecuperacionService {
     private final RecuperacionContrasenaDAO recuperacionDAO =
             new RecuperacionContrasenaDAO();
     private final SesionService sesionService;
+    private final LimiteAccionService limiteAccionService;
 
-    public RecuperacionService(SesionService sesionService) {
+    public RecuperacionService(SesionService sesionService,
+                               LimiteAccionService limiteAccionService) {
         this.sesionService = sesionService;
+        this.limiteAccionService = limiteAccionService;
     }
 
     /** Resultado generico de una operacion: estado HTTP + cuerpo JSON. */
@@ -64,7 +66,7 @@ public class RecuperacionService {
         String claveIp = TokenUtil.hashToken("recuperacion:ip:" + ip);
 
         try {
-            boolean permitido = new LimiteAccionDAO().permitirYRegistrar(
+            boolean permitido = limiteAccionService.permitirYRegistrar(
                     claveEmail, 3, VIGENCIA_CODIGO_MS, MINUTO_MS,
                     claveIp, 10, VIGENCIA_CODIGO_MS);
             if (!permitido) {
@@ -126,7 +128,7 @@ public class RecuperacionService {
         String claveIp = TokenUtil.hashToken("recuperacion:codigo:ip:" + ip);
 
         try {
-            boolean permitido = new LimiteAccionDAO().permitirYRegistrar(
+            boolean permitido = limiteAccionService.permitirYRegistrar(
                     claveEmail, 5, VIGENCIA_CODIGO_MS, 0L,
                     claveIp, 20, VIGENCIA_CODIGO_MS);
             if (!permitido) {
