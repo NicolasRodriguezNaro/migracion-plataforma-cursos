@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import proyectasaber.domain.JsonWriter;
-import proyectasaber.repository.jdbc.FinanzasDAO;
 import proyectasaber.security.Autorizacion;
+import proyectasaber.service.FinanzasJpaService;
 import proyectasaber.service.FinanzasService;
 import proyectasaber.service.FinanzasService.CheckoutOrden;
 import proyectasaber.service.FinanzasService.ErrorNegocio;
@@ -34,10 +34,11 @@ public class OrdenController {
     private static final MediaType JSON_UTF8 = MediaType.valueOf("application/json;charset=UTF-8");
 
     private final FinanzasService finanzas;
-    private final FinanzasDAO finanzasDAO = new FinanzasDAO();
+    private final FinanzasJpaService finanzasJpaService;
 
-    public OrdenController(FinanzasService finanzas) {
+    public OrdenController(FinanzasService finanzas, FinanzasJpaService finanzasJpaService) {
         this.finanzas = finanzas;
+        this.finanzasJpaService = finanzasJpaService;
     }
 
     private boolean puedeComprar(HttpServletRequest req) {
@@ -59,7 +60,7 @@ public class OrdenController {
                 return responder(200, mapa("ordenes", finanzas.misOrdenes(uid, 50)));
             } else if ("detalle".equals(accion)) {
                 int id = intParam(request, "id");
-                FinanzasDAO.Orden o = finanzasDAO.buscarOrden(id);
+                FinanzasJpaService.Orden o = finanzasJpaService.buscarOrden(id);
                 if (o == null) {
                     return responder(404, mapa("error", "Orden no encontrada"));
                 }

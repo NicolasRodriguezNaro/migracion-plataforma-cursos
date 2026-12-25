@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import proyectasaber.domain.JsonWriter;
-import proyectasaber.repository.jdbc.FinanzasDAO;
 import proyectasaber.security.Autorizacion;
+import proyectasaber.service.FinanzasJpaService;
 import proyectasaber.service.FinanzasService;
 import proyectasaber.service.FinanzasService.CheckoutSuscripcion;
 import proyectasaber.service.FinanzasService.ErrorNegocio;
@@ -36,10 +36,11 @@ public class FinanzasController {
     private static final MediaType JSON_UTF8 = MediaType.valueOf("application/json;charset=UTF-8");
 
     private final FinanzasService finanzas;
-    private final FinanzasDAO finanzasDAO = new FinanzasDAO();
+    private final FinanzasJpaService finanzasJpaService;
 
-    public FinanzasController(FinanzasService finanzas) {
+    public FinanzasController(FinanzasService finanzas, FinanzasJpaService finanzasJpaService) {
         this.finanzas = finanzas;
+        this.finanzasJpaService = finanzasJpaService;
     }
 
     private boolean esAdmin(HttpServletRequest r) { return Autorizacion.admin(r); }
@@ -97,7 +98,7 @@ public class FinanzasController {
                 }
                 case "detalleLiquidacion": {
                     int id = intParam(request, "id");
-                    FinanzasDAO.Liquidacion l = finanzasDAO.buscarLiquidacion(id);
+                    FinanzasJpaService.Liquidacion l = finanzasJpaService.buscarLiquidacion(id);
                     if (l == null) {
                         return responder(404, mapa("error", "Liquidacion no encontrada"));
                     }

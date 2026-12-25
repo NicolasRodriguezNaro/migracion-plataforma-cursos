@@ -8,12 +8,20 @@ import org.springframework.transaction.annotation.Transactional;
 import proyectasaber.domain.UsuarioRegistro;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 /** Repositorio Spring Data JPA de la tabla usuario. */
 public interface UsuarioRegistroRepository extends JpaRepository<UsuarioRegistro, Integer> {
 
     Optional<UsuarioRegistro> findByEmailUsuario(String emailUsuario);
+
+    @Query(value = "SELECT DISTINCT u.id_usuario FROM usuario u "
+            + "WHERE u.rol_usuario = 'DOCENTE' OR EXISTS (SELECT 1 FROM usuario_rol ur "
+            + "JOIN rol r ON r.id_rol = ur.id_rol WHERE ur.id_usuario = u.id_usuario "
+            + "AND ur.activo_usuario_rol = 1 AND r.activo_rol = 1 AND r.codigo_rol = 'DOCENTE') "
+            + "ORDER BY u.id_usuario", nativeQuery = true)
+    List<Integer> listarIdsCreadores();
 
     Optional<UsuarioRegistro> findFirstByTokenVerificacionUsuario(String tokenHash);
 

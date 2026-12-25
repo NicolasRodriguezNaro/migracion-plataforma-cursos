@@ -214,7 +214,16 @@ los recursos sean validos.
     sobre los repositorios JPA existentes; `Autorizacion` delega en el servicio
     configurado al arranque (`AutorizacionRuntime`) y falla cerrada si no esta
     disponible.
-- Pendientes (sigue con el DAO JDBC): `FinanzasDAO`.
+  - Finanzas de creadores (`plan_creador`, `regla_comision`,
+    `perfil_financiero_creador`, `suscripcion_creador`,
+    `pago_suscripcion_creador`, `metodo_pago_creador`, `orden`,
+    `orden_detalle`, `pago_orden`, `movimiento_creador`, `liquidacion`,
+    `auditoria_evento`, `evento_wompi`, `configuracion_pagos_terceros`):
+    `FinanzasJpaService` + un repositorio Spring Data JPA por entidad; las
+    variantes con `Connection` conservan las transacciones JDBC de ordenes,
+    suscripciones, liquidaciones y webhooks, y los bloqueos `FOR UPDATE`.
+- Todos los DAOs fueron migrados a Spring Data JPA; en `repository/jdbc` solo
+  quedan `EsquemaUtil` y `EsquemaVerificador` (verificacion de esquema/triggers).
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

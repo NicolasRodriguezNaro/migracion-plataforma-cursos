@@ -47,6 +47,12 @@ public interface RolSistemaRepository extends JpaRepository<RolSistema, Integer>
     long contarColaboradorDeCurso(@Param("idUsuario") int idUsuario,
                                   @Param("idCurso") int idCurso);
 
+    @Query(value = "SELECT COUNT(*) FROM usuario_rol ur "
+            + "JOIN rol r ON r.id_rol = ur.id_rol "
+            + "WHERE r.codigo_rol = 'ADMINISTRADOR' AND ur.activo_usuario_rol = 1",
+            nativeQuery = true)
+    long contarAdministradoresActivos();
+
     @Query(value = "SELECT DISTINCT ur.id_ambito_usuario_rol FROM usuario_rol ur "
             + "JOIN rol r ON r.id_rol = ur.id_rol "
             + "WHERE ur.id_usuario = :idUsuario AND ur.activo_usuario_rol = 1 AND r.activo_rol = 1 "

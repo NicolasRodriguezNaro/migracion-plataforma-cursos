@@ -28,7 +28,6 @@ import proyectasaber.domain.JsonParser;
 import proyectasaber.domain.JsonWriter;
 import proyectasaber.domain.SecretosUtil;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.FinanzasDAO;
 import proyectasaber.service.ServicioPagosWompi.TransaccionWompi;
 
 /**
@@ -60,7 +59,7 @@ public class FinanzasService {
     }
 
     public static class CheckoutOrden {
-        public FinanzasDAO.Orden orden;
+        public FinanzasJpaService.Orden orden;
         public String firma;
         public String publicKey;
         public String entorno;
@@ -92,7 +91,7 @@ public class FinanzasService {
         public String metodo;
         public int idInscripcion;
         public boolean yaPagada;
-        public List<FinanzasDAO.OrdenDetalle> detalles = new ArrayList<>();
+        public List<FinanzasJpaService.OrdenDetalle> detalles = new ArrayList<>();
     }
 
     public static class ResultadoSuscripcion {
@@ -111,7 +110,7 @@ public class FinanzasService {
         public boolean yaActiva;
     }
 
-    private final FinanzasDAO dao = new FinanzasDAO();
+    private final FinanzasJpaService dao;
     private final RolJpaService rolJpaService;
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
@@ -123,12 +122,14 @@ public class FinanzasService {
                            CursoJpaService cursoJpaService,
                            CursoVersionService versionService,
                            RolJpaService rolJpaService,
-                           UsuarioJpaService usuarioJpaService) {
+                           UsuarioJpaService usuarioJpaService,
+                           FinanzasJpaService finanzasJpaService) {
         this.configuracionPagosWompiService = configuracionPagosWompiService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.rolJpaService = rolJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.dao = finanzasJpaService;
     }
 
     // ------------------------------------------------------------------
@@ -229,21 +230,21 @@ public class FinanzasService {
     // Planes y reglas
     // ------------------------------------------------------------------
 
-    public FinanzasDAO.PlanCreador planActualDocente(int idDocente) {
-        FinanzasDAO.PlanCreador p = dao.planActivoDocente(idDocente);
+    public FinanzasJpaService.PlanCreador planActualDocente(int idDocente) {
+        FinanzasJpaService.PlanCreador p = dao.planActivoDocente(idDocente);
         if (p != null && p.activo) return p;
         p = dao.buscarPlanPorCodigo("FREE");
         if (p != null && p.activo) return p;
-        List<FinanzasDAO.PlanCreador> activos = dao.listarPlanes(true);
+        List<FinanzasJpaService.PlanCreador> activos = dao.listarPlanes(true);
         return activos.isEmpty() ? null : activos.get(0);
     }
 
-    private FinanzasDAO.ReglaComision reglaAplicable(Connection conn, FinanzasDAO.PlanCreador plan,
+    private FinanzasJpaService.ReglaComision reglaAplicable(Connection conn, FinanzasJpaService.PlanCreador plan,
             String origen) throws SQLException {
-        FinanzasDAO.ReglaComision r = null;
+        FinanzasJpaService.ReglaComision r = null;
         if (plan != null) r = dao.reglaVigente(conn, plan.idPlan, origen);
         if (r == null) {
-            FinanzasDAO.PlanCreador free = dao.buscarPlanPorCodigo("FREE");
+            FinanzasJpaService.PlanCreador free = dao.buscarPlanPorCodigo("FREE");
             if (free != null) r = dao.reglaVigente(conn, free.idPlan, origen);
         }
         return r;
@@ -251,14 +252,14 @@ public class FinanzasService {
 
     public Map<String, Object> catalogoPlanes(boolean incluirInactivos) {
         List<Map<String, Object>> planes = new ArrayList<>();
-        for (FinanzasDAO.PlanCreador p : dao.listarPlanes(!incluirInactivos)) {
+        for (FinanzasJpaService.PlanCreador p : dao.listarPlanes(!incluirInactivos)) {
             planes.add(planMap(p));
         }
         return mapa("planes", planes, "soloActivos", !incluirInactivos,
                 "nota", "Solo los planes Free y Pro estan activos con recaudo centralizado.");
     }
 
-    private Map<String, Object> planMap(FinanzasDAO.PlanCreador p) {
+    private Map<String, Object> planMap(FinanzasJpaService.PlanCreador p) {
         return mapa(
                 "id", p.idPlan,
                 "codigo", p.codigo,
@@ -275,7 +276,7 @@ public class FinanzasService {
 
     public Map<String, Object> actualizarPlan(int idPlan, BigDecimal mensual, BigDecimal anual,
             int actorId, String ip) throws ErrorNegocio {
-        FinanzasDAO.PlanCreador p = dao.buscarPlan(idPlan);
+        FinanzasJpaService.PlanCreador p = dao.buscarPlan(idPlan);
         if (p == null) throw new ErrorNegocio("Plan no encontrado");
         if (!p.activo) {
             throw new ErrorNegocio("Solo se pueden modificar planes activos (Free y Pro)");
@@ -316,10 +317,10 @@ public class FinanzasService {
     /** Lista las reglas vigentes de los planes activos para administracion. */
     public List<Map<String, Object>> listarReglasPlanesActivos() {
         List<Map<String, Object>> lista = new ArrayList<>();
-        for (FinanzasDAO.PlanCreador p : dao.listarPlanes(true)) {
+        for (FinanzasJpaService.PlanCreador p : dao.listarPlanes(true)) {
             try (Connection conn = Conexion.getConnection()) {
                 for (String origen : new String[]{"DIRECTA", "PLATAFORMA"}) {
-                    FinanzasDAO.ReglaComision r = dao.reglaVigente(conn, p.idPlan, origen);
+                    FinanzasJpaService.ReglaComision r = dao.reglaVigente(conn, p.idPlan, origen);
                     if (r != null) {
                         lista.add(mapa("idRegla", r.idRegla, "idPlan", p.idPlan, "plan", p.nombre,
                                 "codigoPlan", p.codigo, "origen", r.origen,
@@ -366,8 +367,8 @@ public class FinanzasService {
 
         exigirWompiConfigurado();
 
-        FinanzasDAO.PlanCreador plan = planActualDocente(curso.idDocente);
-        FinanzasDAO.PerfilFinanciero perfil;
+        FinanzasJpaService.PlanCreador plan = planActualDocente(curso.idDocente);
+        FinanzasJpaService.PerfilFinanciero perfil;
         try (Connection conn = Conexion.getConnection()) {
             perfil = dao.obtenerOCrearPerfil(conn, curso.idDocente);
         }
@@ -381,7 +382,7 @@ public class FinanzasService {
         BigDecimal porcentaje = BigDecimal.ZERO;
         Integer idRegla = null;
         try (Connection conn = Conexion.getConnection()) {
-            FinanzasDAO.ReglaComision regla = reglaAplicable(conn, plan, origen);
+            FinanzasJpaService.ReglaComision regla = reglaAplicable(conn, plan, origen);
             if (regla != null) {
                 idRegla = regla.idRegla;
                 porcentaje = escala(regla.porcentaje);
@@ -408,14 +409,14 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                FinanzasDAO.Orden orden = new FinanzasDAO.Orden();
+                FinanzasJpaService.Orden orden = new FinanzasJpaService.Orden();
                 orden.referencia = referencia;
                 orden.idComprador = idComprador;
                 orden.total = base;
                 orden.estado = "PENDIENTE";
                 orden.origen = origen;
 
-                FinanzasDAO.OrdenDetalle det = new FinanzasDAO.OrdenDetalle();
+                FinanzasJpaService.OrdenDetalle det = new FinanzasJpaService.OrdenDetalle();
                 det.idCurso = idCurso;
                 det.idCursoVersion = version.getIdCursoVersion();
                 det.idDocente = curso.idDocente;
@@ -471,7 +472,7 @@ public class FinanzasService {
         if (referencia == null || referencia.trim().isEmpty()) {
             throw new ErrorNegocio("Referencia de orden requerida");
         }
-        FinanzasDAO.Orden orden = dao.buscarOrdenPorReferencia(referencia.trim());
+        FinanzasJpaService.Orden orden = dao.buscarOrdenPorReferencia(referencia.trim());
         if (orden == null) throw new ErrorNegocio("Orden no encontrada");
         if (orden.idComprador != idUsuario) {
             throw new ErrorPermiso("No autorizado para confirmar esta orden");
@@ -513,9 +514,9 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                FinanzasDAO.Orden previa = dao.buscarOrdenPorReferencia(referencia);
+                FinanzasJpaService.Orden previa = dao.buscarOrdenPorReferencia(referencia);
                 if (previa == null) throw new ErrorNegocio("Orden no encontrada");
-                FinanzasDAO.Orden orden = dao.bloquearOrden(conn, previa.idOrden);
+                FinanzasJpaService.Orden orden = dao.bloquearOrden(conn, previa.idOrden);
                 if (orden == null) throw new ErrorNegocio("Orden no encontrada");
                 if ("PAGADA".equals(orden.estado)) {
                     conn.commit();
@@ -537,7 +538,7 @@ public class FinanzasService {
                 }
 
                 Integer primeraInscripcion = null;
-                for (FinanzasDAO.OrdenDetalle det : orden.detalles) {
+                for (FinanzasJpaService.OrdenDetalle det : orden.detalles) {
                     Integer idIns = dao.inscripcionExistente(conn, orden.idComprador, det.idCursoVersion);
                     if (idIns == null) {
                         idIns = dao.crearInscripcionCompra(conn, orden.idComprador,
@@ -547,7 +548,7 @@ public class FinanzasService {
                     if (primeraInscripcion == null) primeraInscripcion = idIns;
                     dao.actualizarDetalleInscripcion(conn, det.idDetalle, idIns);
 
-                    FinanzasDAO.PerfilFinanciero perfil = dao.obtenerOCrearPerfil(conn, det.idDocente);
+                    FinanzasJpaService.PerfilFinanciero perfil = dao.obtenerOCrearPerfil(conn, det.idDocente);
                     int dias = perfil.diasReserva > 0 ? perfil.diasReserva : 7;
                     Date disponible = sumarDias(ahora, dias);
                     BigDecimal neto = nvl(det.netoCreador);
@@ -580,7 +581,7 @@ public class FinanzasService {
         }
     }
 
-    private ResultadoPagoOrden resultadoDesdeOrden(FinanzasDAO.Orden orden, boolean yaPagada,
+    private ResultadoPagoOrden resultadoDesdeOrden(FinanzasJpaService.Orden orden, boolean yaPagada,
             String tx, String metodo) {
         ResultadoPagoOrden r = new ResultadoPagoOrden();
         r.idOrden = orden.idOrden;
@@ -616,7 +617,7 @@ public class FinanzasService {
 
     public Map<String, Object> resultadoPagoOrdenMap(ResultadoPagoOrden r) {
         List<Map<String, Object>> dets = new ArrayList<>();
-        for (FinanzasDAO.OrdenDetalle d : r.detalles) {
+        for (FinanzasJpaService.OrdenDetalle d : r.detalles) {
             dets.add(mapa("idDetalle", d.idDetalle, "idCurso", d.idCurso,
                     "idCursoVersion", d.idCursoVersion, "titulo", d.titulo,
                     "precio", d.precio, "idInscripcion", d.idInscripcion));
@@ -633,11 +634,11 @@ public class FinanzasService {
                 "detalles", dets);
     }
 
-    public Map<String, Object> ordenMap(FinanzasDAO.Orden o) {
+    public Map<String, Object> ordenMap(FinanzasJpaService.Orden o) {
         if (o == null) return null;
         List<Map<String, Object>> dets = new ArrayList<>();
         if (o.detalles != null) {
-            for (FinanzasDAO.OrdenDetalle d : o.detalles) {
+            for (FinanzasJpaService.OrdenDetalle d : o.detalles) {
                 dets.add(mapa("idDetalle", d.idDetalle, "idCurso", d.idCurso,
                         "idCursoVersion", d.idCursoVersion, "titulo", d.titulo,
                         "precio", d.precio, "origen", d.origen,
@@ -659,7 +660,7 @@ public class FinanzasService {
 
     public List<Map<String, Object>> misOrdenes(int idUsuario, int limite) {
         List<Map<String, Object>> lista = new ArrayList<>();
-        for (FinanzasDAO.Orden o : dao.listarOrdenesComprador(idUsuario, limite)) {
+        for (FinanzasJpaService.Orden o : dao.listarOrdenesComprador(idUsuario, limite)) {
             lista.add(ordenMap(o));
         }
         return lista;
@@ -679,7 +680,7 @@ public class FinanzasService {
         if (!"MENSUAL".equals(per) && !"ANUAL".equals(per)) {
             throw new ErrorNegocio("Periodo no valido (MENSUAL o ANUAL)");
         }
-        FinanzasDAO.PlanCreador plan = dao.buscarPlanPorCodigo(codigo);
+        FinanzasJpaService.PlanCreador plan = dao.buscarPlanPorCodigo(codigo);
         if (plan == null || !plan.activo) {
             throw new ErrorNegocio("Plan no disponible o inactivo");
         }
@@ -696,7 +697,7 @@ public class FinanzasService {
         Date ahora = new Date();
         Date inicio = ahora;
         boolean renovacion = false;
-        for (FinanzasDAO.SuscripcionCreador s : dao.listarSuscripcionesUsuario(idUsuario)) {
+        for (FinanzasJpaService.SuscripcionCreador s : dao.listarSuscripcionesUsuario(idUsuario)) {
             if ("ACTIVA".equals(s.estado) && s.fechaFin != null && s.fechaFin.after(ahora)
                     && (s.planCodigo != null && !"FREE".equalsIgnoreCase(s.planCodigo))) {
                 if (s.fechaFin.after(inicio)) {
@@ -772,9 +773,9 @@ public class FinanzasService {
         if (referencia == null || referencia.trim().isEmpty()) {
             throw new ErrorNegocio("Referencia de suscripcion requerida");
         }
-        FinanzasDAO.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(referencia.trim());
+        FinanzasJpaService.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(referencia.trim());
         if (pago == null) throw new ErrorNegocio("Pago de suscripcion no encontrado");
-        FinanzasDAO.SuscripcionCreador susc = dao.buscarSuscripcion(pago.idSuscripcion);
+        FinanzasJpaService.SuscripcionCreador susc = dao.buscarSuscripcion(pago.idSuscripcion);
         if (susc == null) throw new ErrorNegocio("Suscripcion no encontrada");
         if (susc.idUsuario != idUsuario) {
             throw new ErrorPermiso("No autorizado para confirmar esta suscripcion");
@@ -801,9 +802,9 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                FinanzasDAO.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(conn, referencia);
+                FinanzasJpaService.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(conn, referencia);
                 if (pago == null) throw new ErrorNegocio("Pago de suscripcion no encontrado");
-                FinanzasDAO.SuscripcionCreador susc = dao.buscarSuscripcion(conn, pago.idSuscripcion);
+                FinanzasJpaService.SuscripcionCreador susc = dao.buscarSuscripcion(conn, pago.idSuscripcion);
                 if (susc == null) throw new ErrorNegocio("Suscripcion no encontrada");
                 if (idUsuarioEsperado > 0 && susc.idUsuario != idUsuarioEsperado) {
                     throw new ErrorPermiso("No autorizado para confirmar esta suscripcion");
@@ -827,7 +828,7 @@ public class FinanzasService {
                         throw new ErrorNegocio("El monto de la transaccion no coincide con la suscripcion");
                     }
                 }
-                FinanzasDAO.PlanCreador plan = dao.buscarPlan(susc.idPlan);
+                FinanzasJpaService.PlanCreador plan = dao.buscarPlan(susc.idPlan);
                 if (plan == null || !plan.activo) {
                     throw new ErrorNegocio("El plan de la suscripcion ya no esta disponible");
                 }
@@ -872,8 +873,8 @@ public class FinanzasService {
         }
     }
 
-    private ResultadoSuscripcion resultadoSuscripcion(FinanzasDAO.SuscripcionCreador susc,
-            FinanzasDAO.PagoSuscripcion pago, boolean yaActiva) {
+    private ResultadoSuscripcion resultadoSuscripcion(FinanzasJpaService.SuscripcionCreador susc,
+            FinanzasJpaService.PagoSuscripcion pago, boolean yaActiva) {
         ResultadoSuscripcion r = new ResultadoSuscripcion();
         r.idSuscripcion = susc.idSuscripcion;
         r.idPago = pago.idPago;
@@ -915,7 +916,7 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                FinanzasDAO.SuscripcionCreador s = dao.buscarSuscripcion(conn, idSuscripcion);
+                FinanzasJpaService.SuscripcionCreador s = dao.buscarSuscripcion(conn, idSuscripcion);
                 if (s == null) throw new ErrorNegocio("Suscripcion no encontrada");
                 if (s.idUsuario != idUsuario) throw new ErrorPermiso("No autorizado");
                 if (!"ACTIVA".equals(s.estado) && !"PENDIENTE".equals(s.estado)) {
@@ -1004,7 +1005,7 @@ public class FinanzasService {
         String t = validarYNormalizarTipo(tipo);
         validarDatosMetodo(t, banco, tipoCuenta, numero, titular, tipoDoc, documento);
         try {
-            FinanzasDAO.MetodoPago m = new FinanzasDAO.MetodoPago();
+            FinanzasJpaService.MetodoPago m = new FinanzasJpaService.MetodoPago();
             m.idUsuario = idUsuario;
             m.tipo = t;
             m.banco = "CUENTA_BANCARIA".equals(t) ? banco.trim() : null;
@@ -1037,7 +1038,7 @@ public class FinanzasService {
     public Map<String, Object> actualizarMetodo(int idUsuario, int id, String tipo, String banco,
             String tipoCuenta, String numero, String titular, String tipoDoc, String documento,
             boolean predeterminado, String ip) throws ErrorNegocio, ErrorPermiso {
-        FinanzasDAO.MetodoPago actual = dao.buscarMetodo(id);
+        FinanzasJpaService.MetodoPago actual = dao.buscarMetodo(id);
         if (actual == null) throw new ErrorNegocio("Metodo de cobro no encontrado");
         if (actual.idUsuario != idUsuario) throw new ErrorPermiso("No autorizado");
         String t = validarYNormalizarTipo(tipo);
@@ -1077,7 +1078,7 @@ public class FinanzasService {
 
     public Map<String, Object> eliminarMetodo(int idUsuario, int id, String ip)
             throws ErrorNegocio, ErrorPermiso {
-        FinanzasDAO.MetodoPago m = dao.buscarMetodo(id);
+        FinanzasJpaService.MetodoPago m = dao.buscarMetodo(id);
         if (m == null) throw new ErrorNegocio("Metodo de cobro no encontrado");
         if (m.idUsuario != idUsuario) throw new ErrorPermiso("No autorizado");
         if (!dao.eliminarMetodo(id, idUsuario)) throw new ErrorNegocio("No se pudo eliminar el metodo");
@@ -1087,7 +1088,7 @@ public class FinanzasService {
     }
 
     public Map<String, Object> predeterminarMetodo(int idUsuario, int id) throws ErrorNegocio, ErrorPermiso {
-        FinanzasDAO.MetodoPago m = dao.buscarMetodo(id);
+        FinanzasJpaService.MetodoPago m = dao.buscarMetodo(id);
         if (m == null) throw new ErrorNegocio("Metodo de cobro no encontrado");
         if (m.idUsuario != idUsuario) throw new ErrorPermiso("No autorizado");
         if (!dao.predeterminarMetodo(id, idUsuario)) {
@@ -1098,7 +1099,7 @@ public class FinanzasService {
 
     public List<Map<String, Object>> listarMetodosUsuario(int idUsuario) {
         List<Map<String, Object>> lista = new ArrayList<>();
-        for (FinanzasDAO.MetodoPago m : dao.listarMetodos(idUsuario)) {
+        for (FinanzasJpaService.MetodoPago m : dao.listarMetodos(idUsuario)) {
             lista.add(metodoVistaMap(m));
         }
         return lista;
@@ -1106,7 +1107,7 @@ public class FinanzasService {
 
     public List<Map<String, Object>> listarMetodosPendientesVerificacion() {
         List<Map<String, Object>> lista = new ArrayList<>();
-        for (FinanzasDAO.MetodoPagoConCreador mc : dao.listarMetodosPendientesVerificacion()) {
+        for (FinanzasJpaService.MetodoPagoConCreador mc : dao.listarMetodosPendientesVerificacion()) {
             Map<String, Object> m = metodoVistaMap(mc.metodo);
             m.put("idUsuario", mc.metodo.idUsuario);
             m.put("creadorNombre", mc.creadorNombre);
@@ -1118,7 +1119,7 @@ public class FinanzasService {
 
     public Map<String, Object> verificarMetodo(int idMetodo, boolean verificado, String motivo,
             int actorId, String ip) throws ErrorNegocio {
-        FinanzasDAO.MetodoPago m = dao.buscarMetodo(idMetodo);
+        FinanzasJpaService.MetodoPago m = dao.buscarMetodo(idMetodo);
         if (m == null) throw new ErrorNegocio("Metodo de cobro no encontrado");
         if (!verificado && (motivo == null || motivo.trim().isEmpty())) {
             throw new ErrorNegocio("Indica el motivo del rechazo");
@@ -1132,7 +1133,7 @@ public class FinanzasService {
         return mapa("mensaje", verificado ? "Metodo verificado" : "Metodo rechazado");
     }
 
-    private Map<String, Object> metodoVistaMap(FinanzasDAO.MetodoPago m) {
+    private Map<String, Object> metodoVistaMap(FinanzasJpaService.MetodoPago m) {
         String resumen;
         if ("CUENTA_BANCARIA".equals(m.tipo)) {
             resumen = (m.banco != null ? m.banco : "Cuenta bancaria")
@@ -1155,7 +1156,7 @@ public class FinanzasService {
                 "motivoRechazo", m.motivoRechazo);
     }
 
-    private String resumenMetodo(FinanzasDAO.MetodoPago m) {
+    private String resumenMetodo(FinanzasJpaService.MetodoPago m) {
         if (m == null) return null;
         if ("CUENTA_BANCARIA".equals(m.tipo)) {
             return (m.banco != null ? m.banco : "Cuenta bancaria")
@@ -1171,13 +1172,13 @@ public class FinanzasService {
 
     public Map<String, Object> panelDocente(int idUsuario) {
         Map<String, Object> out = new LinkedHashMap<>();
-        FinanzasDAO.PlanCreador plan = planActualDocente(idUsuario);
+        FinanzasJpaService.PlanCreador plan = planActualDocente(idUsuario);
         out.put("planActual", plan != null ? planMap(plan) : null);
         List<Map<String, Object>> planes = new ArrayList<>();
-        for (FinanzasDAO.PlanCreador p : dao.listarPlanes(true)) planes.add(planMap(p));
+        for (FinanzasJpaService.PlanCreador p : dao.listarPlanes(true)) planes.add(planMap(p));
         out.put("planes", planes);
 
-        FinanzasDAO.PerfilFinanciero perfil;
+        FinanzasJpaService.PerfilFinanciero perfil;
         try (Connection conn = Conexion.getConnection()) {
             perfil = dao.obtenerOCrearPerfil(conn, idUsuario);
         } catch (SQLException e) {
@@ -1202,19 +1203,19 @@ public class FinanzasService {
                 "pagado", nvl(dao.saldoTotalPorEstado(idUsuario, "PAGADO"))));
 
         List<Map<String, Object>> subs = new ArrayList<>();
-        for (FinanzasDAO.SuscripcionCreador s : dao.listarSuscripcionesUsuario(idUsuario)) {
+        for (FinanzasJpaService.SuscripcionCreador s : dao.listarSuscripcionesUsuario(idUsuario)) {
             subs.add(suscripcionMap(s));
         }
         out.put("suscripciones", subs);
 
         List<Map<String, Object>> movs = new ArrayList<>();
-        for (FinanzasDAO.Movimiento m : dao.listarMovimientos(idUsuario, 60)) {
+        for (FinanzasJpaService.Movimiento m : dao.listarMovimientos(idUsuario, 60)) {
             movs.add(movimientoMap(m));
         }
         out.put("movimientos", movs);
 
         List<Map<String, Object>> liqs = new ArrayList<>();
-        for (FinanzasDAO.Liquidacion l : dao.listarLiquidaciones(idUsuario)) {
+        for (FinanzasJpaService.Liquidacion l : dao.listarLiquidaciones(idUsuario)) {
             liqs.add(liquidacionMap(l));
         }
         out.put("liquidaciones", liqs);
@@ -1224,7 +1225,7 @@ public class FinanzasService {
         return out;
     }
 
-    private Map<String, Object> suscripcionMap(FinanzasDAO.SuscripcionCreador s) {
+    private Map<String, Object> suscripcionMap(FinanzasJpaService.SuscripcionCreador s) {
         return mapa(
                 "id", s.idSuscripcion,
                 "idPlan", s.idPlan,
@@ -1238,7 +1239,7 @@ public class FinanzasService {
                 "recordatorioEnviado", s.recordatorioEnviado);
     }
 
-    private Map<String, Object> movimientoMap(FinanzasDAO.Movimiento m) {
+    private Map<String, Object> movimientoMap(FinanzasJpaService.Movimiento m) {
         return mapa(
                 "id", m.idMovimiento,
                 "idUsuario", m.idUsuario,
@@ -1252,7 +1253,7 @@ public class FinanzasService {
                 "fechaDisponible", fecha(m.fechaDisponible));
     }
 
-    public Map<String, Object> liquidacionMap(FinanzasDAO.Liquidacion l) {
+    public Map<String, Object> liquidacionMap(FinanzasJpaService.Liquidacion l) {
         return mapa(
                 "idLiquidacion", l.idLiquidacion,
                 "idUsuario", l.idUsuario,
@@ -1282,14 +1283,14 @@ public class FinanzasService {
 
     public Map<String, Object> listarLiquidaciones(Integer idUsuario) {
         List<Map<String, Object>> lista = new ArrayList<>();
-        for (FinanzasDAO.Liquidacion l : dao.listarLiquidaciones(idUsuario)) {
+        for (FinanzasJpaService.Liquidacion l : dao.listarLiquidaciones(idUsuario)) {
             lista.add(liquidacionMap(l));
         }
         return mapa("liquidaciones", lista);
     }
 
     public Map<String, Object> liquidacionDetalle(int id) throws ErrorNegocio {
-        FinanzasDAO.Liquidacion l = dao.buscarLiquidacion(id);
+        FinanzasJpaService.Liquidacion l = dao.buscarLiquidacion(id);
         if (l == null) throw new ErrorNegocio("Liquidacion no encontrada");
         return mapa("liquidacion", liquidacionMap(l));
     }
@@ -1297,7 +1298,7 @@ public class FinanzasService {
     public Map<String, Object> panelFinanzas() {
         Map<String, Object> out = new LinkedHashMap<>();
         List<Map<String, Object>> creadores = new ArrayList<>();
-        for (FinanzasDAO.CreadorResumen c : dao.listarCreadoresResumen()) {
+        for (FinanzasJpaService.CreadorResumen c : dao.listarCreadoresResumen()) {
             creadores.add(mapa(
                     "idUsuario", c.idUsuario,
                     "nombre", c.nombre,
@@ -1324,16 +1325,16 @@ public class FinanzasService {
         return out;
     }
 
-    public FinanzasDAO.Liquidacion prepararLiquidacion(int idCreador, Integer actorId, String ip)
+    public FinanzasJpaService.Liquidacion prepararLiquidacion(int idCreador, Integer actorId, String ip)
             throws ErrorNegocio, SQLException {
-        FinanzasDAO.PerfilFinanciero perfil = dao.buscarPerfil(idCreador);
+        FinanzasJpaService.PerfilFinanciero perfil = dao.buscarPerfil(idCreador);
         if (perfil == null) throw new ErrorNegocio("El creador no tiene perfil financiero");
         java.time.LocalDate hoy = java.time.LocalDate.now();
         if (perfil.proximoCorte != null && perfil.proximoCorte.isAfter(hoy)) {
             throw new ErrorNegocio("El proximo corte del creador es " + perfil.proximoCorte
                     + "; aun no corresponde preparar la liquidacion");
         }
-        FinanzasDAO.Liquidacion l = crearLiquidacionSiCumple(idCreador, actorId, ip, hoy);
+        FinanzasJpaService.Liquidacion l = crearLiquidacionSiCumple(idCreador, actorId, ip, hoy);
         if (l == null) {
             throw new ErrorNegocio("No hay saldo disponible suficiente para liquidar (minimo "
                     + (perfil.minimoPago != null ? perfil.minimoPago : "50000.00") + ")");
@@ -1341,9 +1342,9 @@ public class FinanzasService {
         return l;
     }
 
-    private FinanzasDAO.Liquidacion crearLiquidacionSiCumple(int idCreador, Integer actorId,
+    private FinanzasJpaService.Liquidacion crearLiquidacionSiCumple(int idCreador, Integer actorId,
             String ip, java.time.LocalDate hoy) throws ErrorNegocio, SQLException {
-        FinanzasDAO.PerfilFinanciero perfil = dao.buscarPerfil(idCreador);
+        FinanzasJpaService.PerfilFinanciero perfil = dao.buscarPerfil(idCreador);
         if (perfil == null) return null;
         BigDecimal disponible = nvl(dao.saldoPorEstado(idCreador, "DISPONIBLE"));
         BigDecimal minimo = nvl(perfil.minimoPago);
@@ -1367,7 +1368,7 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                List<FinanzasDAO.Movimiento> movs = dao.movimientosDisponiblesParaLiquidar(conn, idCreador);
+                List<FinanzasJpaService.Movimiento> movs = dao.movimientosDisponiblesParaLiquidar(conn, idCreador);
                 if (movs.isEmpty()) {
                     conn.rollback();
                     return null;
@@ -1377,7 +1378,7 @@ public class FinanzasService {
                 BigDecimal comisiones = BigDecimal.ZERO;
                 BigDecimal retenciones = BigDecimal.ZERO;
                 List<Long> ids = new ArrayList<>();
-                for (FinanzasDAO.Movimiento m : movs) {
+                for (FinanzasJpaService.Movimiento m : movs) {
                     ids.add(m.idMovimiento);
                     BigDecimal monto = nvl(m.monto);
                     neto = neto.add(monto);
@@ -1395,7 +1396,7 @@ public class FinanzasService {
                     conn.rollback();
                     return null;
                 }
-                FinanzasDAO.Liquidacion l = new FinanzasDAO.Liquidacion();
+                FinanzasJpaService.Liquidacion l = new FinanzasJpaService.Liquidacion();
                 l.idUsuario = idCreador;
                 l.periodoInicio = inicioPeriodo;
                 l.periodoFin = finPeriodo;
@@ -1407,7 +1408,7 @@ public class FinanzasService {
                 l.neto = escala(neto);
                 l.estado = "PREPARADA";
                 l.idPreparadoPor = actorId;
-                FinanzasDAO.MetodoPago metodo = dao.metodoPredeterminadoVerificado(conn, idCreador);
+                FinanzasJpaService.MetodoPago metodo = dao.metodoPredeterminadoVerificado(conn, idCreador);
                 Integer idMetodo = metodo != null ? metodo.idMetodo : null;
                 String resumen = resumenMetodo(metodo);
                 int id = dao.crearLiquidacion(conn, l, ids, resumen, idMetodo);
@@ -1431,7 +1432,7 @@ public class FinanzasService {
 
     public Map<String, Object> aprobarLiquidacion(int idLiquidacion, int actorId, String ip)
             throws ErrorNegocio, SQLException {
-        FinanzasDAO.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
+        FinanzasJpaService.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
         if (l == null) throw new ErrorNegocio("Liquidacion no encontrada");
         if (!"PREPARADA".equals(l.estado)) {
             throw new ErrorNegocio("La liquidacion debe estar PREPARADA para aprobar");
@@ -1464,7 +1465,7 @@ public class FinanzasService {
         if (motivo == null || motivo.trim().isEmpty()) {
             throw new ErrorNegocio("Indica el motivo del rechazo");
         }
-        FinanzasDAO.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
+        FinanzasJpaService.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
         if (l == null) throw new ErrorNegocio("Liquidacion no encontrada");
         if (!"PREPARADA".equals(l.estado)) {
             throw new ErrorNegocio("La liquidacion debe estar PREPARADA para rechazar");
@@ -1498,7 +1499,7 @@ public class FinanzasService {
         if (referenciaPago == null || referenciaPago.trim().isEmpty()) {
             throw new ErrorNegocio("La referencia del pago es obligatoria");
         }
-        FinanzasDAO.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
+        FinanzasJpaService.Liquidacion l = dao.buscarLiquidacion(idLiquidacion);
         if (l == null) throw new ErrorNegocio("Liquidacion no encontrada");
         if (!"APROBADA".equals(l.estado)) {
             throw new ErrorNegocio("Solo se puede registrar pago de una liquidacion APROBADA");
@@ -1510,7 +1511,7 @@ public class FinanzasService {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
-                FinanzasDAO.MetodoPago metodo = dao.metodoPredeterminadoVerificado(conn, l.idUsuario);
+                FinanzasJpaService.MetodoPago metodo = dao.metodoPredeterminadoVerificado(conn, l.idUsuario);
                 if (metodo == null) {
                     throw new ErrorNegocio("El creador no tiene un metodo de cobro verificado");
                 }
@@ -1538,7 +1539,7 @@ public class FinanzasService {
     }
 
     /** Busca una liquidacion por id para consumo interno/pruebas. */
-    public FinanzasDAO.Liquidacion buscarLiquidacion(int idLiquidacion) {
+    public FinanzasJpaService.Liquidacion buscarLiquidacion(int idLiquidacion) {
         return dao.buscarLiquidacion(idLiquidacion);
     }
 
@@ -1556,13 +1557,13 @@ public class FinanzasService {
         int liqsCreadas = 0;
         int cortesSinMinimo = 0;
         java.time.LocalDate hoy = java.time.LocalDate.now();
-        for (FinanzasDAO.PerfilFinanciero p : dao.perfilesConCorteVencido(hoy)) {
+        for (FinanzasJpaService.PerfilFinanciero p : dao.perfilesConCorteVencido(hoy)) {
             int guard = 0;
-            FinanzasDAO.PerfilFinanciero actual = dao.buscarPerfil(p.idUsuario);
+            FinanzasJpaService.PerfilFinanciero actual = dao.buscarPerfil(p.idUsuario);
             while (actual != null && actual.proximoCorte != null
                     && !actual.proximoCorte.isAfter(hoy) && guard++ < 24) {
                 try {
-                    FinanzasDAO.Liquidacion l = crearLiquidacionSiCumple(p.idUsuario, null, null, hoy);
+                    FinanzasJpaService.Liquidacion l = crearLiquidacionSiCumple(p.idUsuario, null, null, hoy);
                     if (l != null) {
                         liqsCreadas++;
                     } else {
@@ -1588,7 +1589,7 @@ public class FinanzasService {
         res.put("cortesSinMinimo", cortesSinMinimo);
 
         int recordatorios = 0;
-        for (FinanzasDAO.SuscripcionCreador s : dao.suscripcionesPorVencer(5)) {
+        for (FinanzasJpaService.SuscripcionCreador s : dao.suscripcionesPorVencer(5)) {
             try {
                 proyectasaber.domain.Usuario u = usuarioJpaService.buscarPorId(s.idUsuario);
                 boolean enviado = false;
@@ -1747,7 +1748,7 @@ public class FinanzasService {
         }
         String clave = sha256Hex(txId + "|" + event + "|" + texto(timestampObj) + "|" + estadoEvento);
         String ambiente = ServicioPagosWompi.entornoParaPublicKey(wompi.getPublicKey());
-        FinanzasDAO.EventoWompi evento;
+        FinanzasJpaService.EventoWompi evento;
         try {
             evento = dao.registrarEvento(clave, event, ambiente, txId, referencia,
                     estadoEvento, montoCentavos, checksumRecibido);
@@ -1777,7 +1778,7 @@ public class FinanzasService {
         String ref = tx.reference != null ? tx.reference : referencia;
         try {
             if (ref != null && ref.startsWith("ORD-")) {
-                FinanzasDAO.Orden orden = dao.buscarOrdenPorReferencia(ref);
+                FinanzasJpaService.Orden orden = dao.buscarOrdenPorReferencia(ref);
                 if (orden == null) {
                     dao.marcarEventoProcesado(evento.idEvento, true, "Orden no encontrada");
                     resp.put("mensaje", "Orden no encontrada; evento ignorado");
@@ -1807,13 +1808,13 @@ public class FinanzasService {
                     resp.put("mensaje", "Estado no final; sin cambios");
                 }
             } else if (ref != null && ref.startsWith("SUSB-")) {
-                FinanzasDAO.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(ref);
+                FinanzasJpaService.PagoSuscripcion pago = dao.buscarPagoSuscripcionPorReferencia(ref);
                 if (pago == null) {
                     dao.marcarEventoProcesado(evento.idEvento, true, "Pago de suscripcion no encontrado");
                     resp.put("mensaje", "Pago no encontrado; evento ignorado");
                     return resp;
                 }
-                FinanzasDAO.SuscripcionCreador susc = dao.buscarSuscripcion(pago.idSuscripcion);
+                FinanzasJpaService.SuscripcionCreador susc = dao.buscarSuscripcion(pago.idSuscripcion);
                 if (susc == null) {
                     dao.marcarEventoProcesado(evento.idEvento, true, "Suscripcion no encontrada");
                     resp.put("mensaje", "Suscripcion no encontrada; evento ignorado");
