@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 import proyectasaber.domain.Evaluacion;
 import proyectasaber.domain.Modulo;
 import proyectasaber.domain.Tema;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 
 /** Contexto academico que se envia a Gemini para la entrevista y la calificacion. */
@@ -14,13 +13,16 @@ public class ContextoOral {
     private final EvaluacionRepository evaluacionRepository;
     private final TemaService temaService;
     private final ModuloService moduloService;
+    private final CursoVersionService cursoVersionService;
 
     public ContextoOral(EvaluacionRepository evaluacionRepository,
                         TemaService temaService,
-                        ModuloService moduloService) {
+                        ModuloService moduloService,
+                        CursoVersionService cursoVersionService) {
         this.evaluacionRepository = evaluacionRepository;
         this.temaService = temaService;
         this.moduloService = moduloService;
+        this.cursoVersionService = cursoVersionService;
     }
 
     public String construir(int evaluacionOralId) {
@@ -30,7 +32,7 @@ public class ContextoOral {
         Modulo m = t != null ? moduloService.buscarPorId(t.idModulo) : null;
         StringBuilder sb = new StringBuilder();
         if (m != null) {
-            String contextoCurso = new CursoVersionDAO().obtenerContextoIACursoVersion(m.idCursoVersion);
+            String contextoCurso = cursoVersionService.obtenerContextoIACursoVersion(m.idCursoVersion);
             if (esTexto(contextoCurso)) sb.append(contextoCurso);
             if (esTexto(m.tituloModulo)) sb.append("Modulo: ").append(m.tituloModulo.trim()).append("\n");
         }

@@ -3,7 +3,6 @@ package proyectasaber.service;
 import org.springframework.stereotype.Service;
 import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.ReporteDesempeno;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 
 import java.util.List;
 
@@ -14,18 +13,20 @@ import java.util.List;
 public class ReporteService {
 
     private final ReporteDesempenoService reporteDesempenoService;
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoVersionService versionService;
 
-    public ReporteService(ReporteDesempenoService reporteDesempenoService) {
+    public ReporteService(ReporteDesempenoService reporteDesempenoService,
+                          CursoVersionService versionService) {
         this.reporteDesempenoService = reporteDesempenoService;
+        this.versionService = versionService;
     }
 
     public List<CursoVersion> versionesAprobadas() {
-        return versionDAO.listarAprobadas();
+        return versionService.listarAprobadas();
     }
 
     public CursoVersion buscarVersion(int id) {
-        return versionDAO.buscarPorId(id);
+        return versionService.buscarPorId(id);
     }
 
     public List<ReporteDesempeno> reportesPorVersion(int idCursoVersion) {

@@ -17,8 +17,6 @@ import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
 import proyectasaber.repository.jdbc.AdministradorDAO;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
@@ -41,8 +39,8 @@ public class AdminService {
 
     private static final BigDecimal PRECIO_MAX_PLAN = new BigDecimal("1000000");
 
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PlanSuscripcionService planSuscripcionService;
@@ -57,11 +55,15 @@ public class AdminService {
     public AdminService(ReporteDesempenoService reporteDesempenoService,
                         ConfiguracionSistemaService configuracionSistemaService,
                         PlanSuscripcionService planSuscripcionService,
-                        ConfiguracionPagosWompiService configuracionPagosWompiService) {
+                        ConfiguracionPagosWompiService configuracionPagosWompiService,
+                        CursoJpaService cursoJpaService,
+                        CursoVersionService versionService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
         this.configuracionPagosWompiService = configuracionPagosWompiService;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -86,8 +88,8 @@ public class AdminService {
     public String cursosPendientesJson() {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
-        for (Curso c : cursoDAO.listarTodos()) {
-            for (CursoVersion cv : versionDAO.buscarPorCurso(c.getIdCurso())) {
+        for (Curso c : cursoJpaService.listarTodos()) {
+            for (CursoVersion cv : versionService.buscarPorCurso(c.getIdCurso())) {
                 if (cv.estadoCursoVersion == EstadoCursoVersion.PENDIENTE) {
                     if (!primero) sb.append(",");
                     Usuario docente = usuarioDAO.buscarPorId(c.idDocente);
@@ -111,7 +113,7 @@ public class AdminService {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
         for (ReporteDesempeno r : listarTodosReportes()) {
-            CursoVersion cv = versionDAO.buscarPorId(r.idCursoVersion);
+            CursoVersion cv = versionService.buscarPorId(r.idCursoVersion);
             if (!primero) sb.append(",");
             sb.append("{\"id\":").append(r.getIdReporteDesempeno())
               .append(",\"periodo\":\"").append(escapeJson(r.periodoReporteDesempeno)).append("\"")
@@ -230,7 +232,7 @@ public class AdminService {
     }
 
     public String todosJson() {
-        List<CursoVersion> todas = versionDAO.listarTodas();
+        List<CursoVersion> todas = versionService.listarTodas();
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < todas.size(); i++) {
             CursoVersion cv = todas.get(i);
@@ -259,14 +261,14 @@ public class AdminService {
     // ---------- Revision de cursos ----------
 
     public Resultado aprobarCurso(int cursoVersionId) {
-        CursoVersion cv = versionDAO.buscarPorId(cursoVersionId);
+        CursoVersion cv = versionService.buscarPorId(cursoVersionId);
         if (cv == null) {
             return new Resultado(200, "{\"error\":\"Version no encontrada\"}");
         }
-        boolean ok = versionDAO.aprobarCursoVersion(cursoVersionId);
+        boolean ok = versionService.aprobarCursoVersion(cursoVersionId);
         // Al aprobar una version, el curso se publica (se activa) para que sea visible.
         if (ok && cv.idCurso > 0) {
-            cursoDAO.activarCurso(cv.idCurso);
+            cursoJpaService.activarCurso(cv.idCurso);
         }
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Curso aprobado y publicado\"}"
@@ -274,11 +276,11 @@ public class AdminService {
     }
 
     public Resultado rechazarCurso(int cursoVersionId) {
-        CursoVersion cv = versionDAO.buscarPorId(cursoVersionId);
+        CursoVersion cv = versionService.buscarPorId(cursoVersionId);
         if (cv == null) {
             return new Resultado(200, "{\"error\":\"Version no encontrada\"}");
         }
-        boolean ok = versionDAO.marcarBorradorCursoVersion(cursoVersionId);
+        boolean ok = versionService.marcarBorradorCursoVersion(cursoVersionId);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Curso devuelto a borrador\"}"
                 : "{\"error\":\"No se pudo rechazar\"}");
@@ -587,7 +589,7 @@ public class AdminService {
 
     private List<ReporteDesempeno> listarTodosReportes() {
         List<ReporteDesempeno> lista = new ArrayList<>();
-        for (CursoVersion cv : versionDAO.listarAprobadas()) {
+        for (CursoVersion cv : versionService.listarAprobadas()) {
             lista.addAll(reporteDesempenoService.buscarPorCursoVersion(cv.getIdCursoVersion()));
         }
         return lista;

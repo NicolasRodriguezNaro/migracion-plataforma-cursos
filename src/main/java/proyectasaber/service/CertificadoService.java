@@ -6,7 +6,6 @@ import proyectasaber.domain.CertificadoPdfGenerator;
 import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
@@ -26,10 +25,12 @@ public class CertificadoService {
     private final CertificadoRepository certificadoRepository;
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoVersionService cursoVersionService;
 
-    public CertificadoService(CertificadoRepository certificadoRepository) {
+    public CertificadoService(CertificadoRepository certificadoRepository,
+                              CursoVersionService cursoVersionService) {
         this.certificadoRepository = certificadoRepository;
+        this.cursoVersionService = cursoVersionService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -141,7 +142,7 @@ public class CertificadoService {
                     certificadoRepository.findFirstByIdInscripcion(idInscripcion);
             if (existente.isPresent()) return existente.get();
 
-            CursoVersion cv = versionDAO.buscarPorId(ins.idCursoVersion);
+            CursoVersion cv = cursoVersionService.buscarPorId(ins.idCursoVersion);
             if (cv == null) return null;
 
             Certificado c = new Certificado();

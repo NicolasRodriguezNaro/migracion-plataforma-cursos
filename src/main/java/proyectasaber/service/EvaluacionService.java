@@ -17,8 +17,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
@@ -42,8 +40,8 @@ public class EvaluacionService {
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final ConfiguracionEvaluacionIAService configuracionIAService;
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService cursoVersionService;
     private final ModuloService moduloService;
     private final TemaService temaService;
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
@@ -54,12 +52,16 @@ public class EvaluacionService {
                              PreguntaService preguntaService,
                              EvaluacionRepository evaluacionRepository,
                              ModuloService moduloService,
-                             TemaService temaService) {
+                             TemaService temaService,
+                             CursoJpaService cursoJpaService,
+                             CursoVersionService cursoVersionService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
         this.moduloService = moduloService;
         this.temaService = temaService;
+        this.cursoJpaService = cursoJpaService;
+        this.cursoVersionService = cursoVersionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -231,7 +233,7 @@ public class EvaluacionService {
     }
 
     public String evaluacionesPorDocenteJson(int idDocente) {
-        List<Curso> cursos = cursoDAO.listarPorDocente(idDocente);
+        List<Curso> cursos = cursoJpaService.listarPorDocente(idDocente);
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
         for (Curso c : cursos) {
@@ -261,7 +263,7 @@ public class EvaluacionService {
     }
 
     private CursoVersion versionParaEvaluaciones(int idCurso) {
-        List<CursoVersion> versiones = cursoVersionDAO.buscarPorCurso(idCurso);
+        List<CursoVersion> versiones = cursoVersionService.buscarPorCurso(idCurso);
         CursoVersion ultima = null;
         CursoVersion mejorEditable = null;
         CursoVersion mejorAprobada = null;
@@ -286,7 +288,7 @@ public class EvaluacionService {
         if (t == null) return new String[]{"", "0", "0", ""};
         Modulo m = moduloService.buscarPorId(t.idModulo);
         if (m == null) return new String[]{"", "0", "0", t.tituloTema};
-        CursoVersion cv = cursoVersionDAO.buscarPorId(m.idCursoVersion);
+        CursoVersion cv = cursoVersionService.buscarPorId(m.idCursoVersion);
         if (cv == null) return new String[]{"", "0", "0", t.tituloTema};
         return new String[]{cv.tituloCursoVersion, String.valueOf(cv.idCurso), String.valueOf(cv.getIdCursoVersion()), t.tituloTema};
     }
@@ -380,7 +382,7 @@ public class EvaluacionService {
         // El estado sale del umbral del curso, no del cliente.
         float umbral = 60f;
         Inscripcion ins = inscripcionDAO.buscarPorId(inscripcionId);
-        CursoVersion cv = ins != null ? cursoVersionDAO.buscarPorId(ins.idCursoVersion) : null;
+        CursoVersion cv = ins != null ? cursoVersionService.buscarPorId(ins.idCursoVersion) : null;
         if (cv != null && cv.umbralAprobacionCursoVersion > 0) umbral = cv.umbralAprobacionCursoVersion;
         boolean aprobado = nota >= umbral;
 

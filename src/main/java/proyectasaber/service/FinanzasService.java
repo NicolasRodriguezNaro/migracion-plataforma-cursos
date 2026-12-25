@@ -28,8 +28,6 @@ import proyectasaber.domain.JsonParser;
 import proyectasaber.domain.JsonWriter;
 import proyectasaber.domain.SecretosUtil;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.FinanzasDAO;
 import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.service.ServicioPagosWompi.TransaccionWompi;
@@ -116,13 +114,17 @@ public class FinanzasService {
 
     private final FinanzasDAO dao = new FinanzasDAO();
     private final RolDAO rolDAO = new RolDAO();
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService versionService;
     private final ServicioPagosWompi wompi = new ServicioPagosWompi();
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
 
-    public FinanzasService(ConfiguracionPagosWompiService configuracionPagosWompiService) {
+    public FinanzasService(ConfiguracionPagosWompiService configuracionPagosWompiService,
+                           CursoJpaService cursoJpaService,
+                           CursoVersionService versionService) {
         this.configuracionPagosWompiService = configuracionPagosWompiService;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     // ------------------------------------------------------------------
@@ -333,7 +335,7 @@ public class FinanzasService {
 
     public CheckoutOrden crearOrden(int idComprador, int idCurso, Integer idVersionSolicitada,
             String codigoRef, String ip) throws ErrorNegocio, SQLException {
-        Curso curso = cursoDAO.buscarPorId(idCurso);
+        Curso curso = cursoJpaService.buscarPorId(idCurso);
         if (curso == null) throw new ErrorNegocio("Curso no encontrado");
         if (!curso.activoCurso) throw new ErrorNegocio("El curso no esta activo");
         if (curso.precioCurso == null || curso.precioCurso.compareTo(BigDecimal.ZERO) <= 0) {
@@ -348,13 +350,13 @@ public class FinanzasService {
 
         CursoVersion version = null;
         if (idVersionSolicitada != null && idVersionSolicitada > 0) {
-            version = versionDAO.buscarPorId(idVersionSolicitada);
+            version = versionService.buscarPorId(idVersionSolicitada);
             if (version == null || version.idCurso != idCurso
                     || version.estadoCursoVersion != EstadoCursoVersion.APROBADO) {
                 throw new ErrorNegocio("La version del curso no esta aprobada");
             }
         } else {
-            version = cursoDAO.obtenerVersionAprobadaCurso(idCurso);
+            version = versionService.obtenerVersionAprobadaCurso(idCurso);
         }
         if (version == null) throw new ErrorNegocio("El curso no tiene una version aprobada");
 

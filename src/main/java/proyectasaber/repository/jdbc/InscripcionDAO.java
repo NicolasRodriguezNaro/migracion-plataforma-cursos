@@ -200,10 +200,23 @@ public class InscripcionDAO {
     public boolean cumpleUmbralInscripcion(int idInscripcion) {
         Inscripcion i = buscarPorId(idInscripcion);
         if (i == null) return false;
-        CursoVersionDAO cvDAO = new CursoVersionDAO();
-        proyectasaber.domain.CursoVersion cv = cvDAO.buscarPorId(i.idCursoVersion);
-        if (cv == null) return false;
-        return i.progresoPorcentajeInscripcion >= cv.umbralAprobacionCursoVersion;
+        Float umbral = obtenerUmbralCursoVersion(i.idCursoVersion);
+        if (umbral == null) return false;
+        return i.progresoPorcentajeInscripcion >= umbral;
+    }
+
+    private Float obtenerUmbralCursoVersion(int idCursoVersion) {
+        String sql = "SELECT umbral_aprobacion_curso_version FROM curso_version WHERE id_curso_version = ?";
+        try (Connection conn = Conexion.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idCursoVersion);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getFloat(1);
+            }
+        } catch (SQLException e) {
+            LogUtil.error(LOG, "InscripcionDAO.obtenerUmbralCursoVersion", e);
+        }
+        return null;
     }
 
     public boolean finalizarInscripcion(int idInscripcion) {
@@ -319,11 +332,10 @@ public class InscripcionDAO {
         int total = contarTemasDeCursoVersion(i.idCursoVersion);
         int completados = contarTemasCompletados(idInscripcion);
         if (total <= 0 || completados < total) return false;
-        CursoVersionDAO cvDAO = new CursoVersionDAO();
-        proyectasaber.domain.CursoVersion cv = cvDAO.buscarPorId(i.idCursoVersion);
-        if (cv == null) return false;
+        Float umbral = obtenerUmbralCursoVersion(i.idCursoVersion);
+        if (umbral == null) return false;
         float progreso = Math.round((completados * 100f) / total);
-        return progreso >= cv.umbralAprobacionCursoVersion;
+        return progreso >= umbral;
     }
 
     /** JAVA-002: el curso esta realmente completo solo con temas de su version. */

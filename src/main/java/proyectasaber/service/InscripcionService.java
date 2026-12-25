@@ -6,8 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
@@ -27,18 +25,22 @@ import java.util.List;
 public class InscripcionService {
 
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoVersionService versionService;
     private final CertificadoRepository certificadoRepository;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final CursoDAO cursoDAO = new CursoDAO();
+    private final CursoJpaService cursoJpaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final SesionEvaluacionOralDAO sesionOralDAO = new SesionEvaluacionOralDAO();
 
     public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository,
-                              CertificadoRepository certificadoRepository) {
+                              CertificadoRepository certificadoRepository,
+                              CursoJpaService cursoJpaService,
+                              CursoVersionService versionService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.certificadoRepository = certificadoRepository;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -102,7 +104,7 @@ public class InscripcionService {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Inscripcion ins = lista.get(i);
-            CursoVersion cv = versionDAO.buscarPorId(ins.idCursoVersion);
+            CursoVersion cv = versionService.buscarPorId(ins.idCursoVersion);
             sb.append("{\"id\":").append(ins.getIdInscripcion())
               .append(",\"fecha\":\"").append(ins.fechaInscripcion).append("\"")
               .append(",\"progreso\":").append(ins.progresoPorcentajeInscripcion)
@@ -114,7 +116,7 @@ public class InscripcionService {
                   .append(",\"tituloCurso\":\"").append(escapeJson(cv.tituloCursoVersion)).append("\"")
                   .append(",\"descripcionCurso\":\"").append(escapeJson(cv.descripcionCursoVersion)).append("\"")
                   .append(",\"nivelCurso\":\"").append(cv.nivelDificultadCursoVersion != null ? cv.nivelDificultadCursoVersion : "Basico").append("\"");
-                Curso curso = cursoDAO.buscarPorId(cv.idCurso);
+                Curso curso = cursoJpaService.buscarPorId(cv.idCurso);
                 if (curso != null && curso.fechaCreacionCurso != null) {
                     sb.append(",\"fechaCreacion\":\"")
                       .append(new SimpleDateFormat("yyyy-MM-dd").format(curso.fechaCreacionCurso)).append("\"");
@@ -130,11 +132,11 @@ public class InscripcionService {
 
     public Resultado inscribir(int estudianteId, int cursoVersionId) {
         // Solo se puede inscribir a versiones APROBADAS de cursos activos.
-        CursoVersion cv = versionDAO.buscarPorId(cursoVersionId);
+        CursoVersion cv = versionService.buscarPorId(cursoVersionId);
         if (cv == null || cv.estadoCursoVersion != EstadoCursoVersion.APROBADO) {
             return new Resultado(200, "{\"error\":\"El curso no esta disponible para inscripcion\"}");
         }
-        Curso cursoInsc = cursoDAO.buscarPorId(cv.idCurso);
+        Curso cursoInsc = cursoJpaService.buscarPorId(cv.idCurso);
         if (cursoInsc != null && !cursoInsc.activoCurso) {
             return new Resultado(200, "{\"error\":\"El curso no esta activo\"}");
         }

@@ -14,8 +14,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.TipoRecurso;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO.ResultadoGuardado;
@@ -48,8 +46,8 @@ public class CursoService {
 
     private static final Logger LOG = Logger.getLogger(CursoService.class.getName());
 
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService versionService;
     private final ModuloService moduloService;
     private final TemaService temaService;
     private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
@@ -59,10 +57,14 @@ public class CursoService {
 
     public CursoService(AlmacenamientoService almacenamiento,
                         ModuloService moduloService,
-                        TemaService temaService) {
+                        TemaService temaService,
+                        CursoJpaService cursoJpaService,
+                        CursoVersionService versionService) {
         this.almacenamiento = almacenamiento;
         this.moduloService = moduloService;
         this.temaService = temaService;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -72,27 +74,27 @@ public class CursoService {
     // ---------- Consultas y auxiliares de autorizacion ----------
 
     public Curso buscarCurso(int id) {
-        return cursoDAO.buscarPorId(id);
+        return cursoJpaService.buscarPorId(id);
     }
 
     public List<Curso> listarCursos() {
-        return cursoDAO.listarTodos();
+        return cursoJpaService.listarTodos();
     }
 
     public List<Curso> listarCursosPorDocente(int idDocente) {
-        return cursoDAO.listarPorDocente(idDocente);
+        return cursoJpaService.listarPorDocente(idDocente);
     }
 
     public CursoVersion buscarVersion(int id) {
-        return versionDAO.buscarPorId(id);
+        return versionService.buscarPorId(id);
     }
 
     public List<CursoVersion> versionesDeCurso(int idCurso) {
-        return versionDAO.buscarPorCurso(idCurso);
+        return versionService.buscarPorCurso(idCurso);
     }
 
     public CursoVersion obtenerVersionAprobadaCurso(int idCurso) {
-        return cursoDAO.obtenerVersionAprobadaCurso(idCurso);
+        return versionService.obtenerVersionAprobadaCurso(idCurso);
     }
 
     public Integer versionDeModulo(int idModulo) {
@@ -117,7 +119,7 @@ public class CursoService {
 
     /** Version editable de un curso: borrador mas reciente, si no pendiente, si no aprobada. */
     public CursoVersion resolverVersionEditable(int cursoId) {
-        List<CursoVersion> versiones = versionDAO.buscarPorCurso(cursoId);
+        List<CursoVersion> versiones = versionService.buscarPorCurso(cursoId);
         if (versiones.isEmpty()) return null;
         CursoVersion borrador = null, pendiente = null, aprobada = null;
         for (CursoVersion cv : versiones) {
@@ -181,11 +183,11 @@ public class CursoService {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
         for (Integer idCurso : idsCursos) {
-            Curso c = cursoDAO.buscarPorId(idCurso);
+            Curso c = cursoJpaService.buscarPorId(idCurso);
             if (c == null) continue;
-            CursoVersion cv = cursoDAO.obtenerVersionAprobadaCurso(c.getIdCurso());
+            CursoVersion cv = versionService.obtenerVersionAprobadaCurso(c.getIdCurso());
             if (cv == null) {
-                List<CursoVersion> vs = versionDAO.buscarPorCurso(c.getIdCurso());
+                List<CursoVersion> vs = versionService.buscarPorCurso(c.getIdCurso());
                 if (!vs.isEmpty()) cv = vs.get(vs.size() - 1);
             }
             if (cv == null) continue;
@@ -197,7 +199,7 @@ public class CursoService {
     }
 
     public String versionesJson(int cursoId) {
-        List<CursoVersion> lista = versionDAO.buscarPorCurso(cursoId);
+        List<CursoVersion> lista = versionService.buscarPorCurso(cursoId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             sb.append(toJsonVersion(lista.get(i)));
@@ -602,7 +604,7 @@ public class CursoService {
     }
 
     private CursoVersion crearNuevaVersionDesdeAprobada(int idCurso) {
-        List<CursoVersion> versiones = versionDAO.buscarPorCurso(idCurso);
+        List<CursoVersion> versiones = versionService.buscarPorCurso(idCurso);
         if (versiones.isEmpty()) return null;
         CursoVersion aprobada = null;
         int maxNumero = 0;
@@ -622,7 +624,7 @@ public class CursoService {
         nueva.nivelDificultadCursoVersion = aprobada.nivelDificultadCursoVersion;
         nueva.estadoCursoVersion = EstadoCursoVersion.BORRADOR;
         nueva.umbralAprobacionCursoVersion = aprobada.umbralAprobacionCursoVersion;
-        if (!versionDAO.crearCursoVersion(idCurso, nueva)) return null;
+        if (!versionService.crearCursoVersion(idCurso, nueva)) return null;
 
         clonarContenido(aprobada.getIdCursoVersion(), nueva.getIdCursoVersion());
         return nueva;
@@ -659,35 +661,35 @@ public class CursoService {
     }
 
     public Resultado enviarRevision(int cursoVersionId) {
-        CursoVersion cv = versionDAO.buscarPorId(cursoVersionId);
+        CursoVersion cv = versionService.buscarPorId(cursoVersionId);
         if (cv == null) {
             return new Resultado(200, "{\"error\":\"Version no encontrada\"}");
         }
         if (cv.estadoCursoVersion != EstadoCursoVersion.BORRADOR) {
             return new Resultado(200, "{\"error\":\"Solo se pueden enviar a revision los borradores\"}");
         }
-        boolean ok = versionDAO.enviarARevisionCursoVersion(cursoVersionId);
+        boolean ok = versionService.enviarARevisionCursoVersion(cursoVersionId);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Curso enviado a revision de aprobacion\"}"
                 : "{\"error\":\"No se pudo enviar a revision\"}");
     }
 
     public Resultado desactivarCurso(int id) {
-        boolean ok = cursoDAO.desactivarCurso(id);
+        boolean ok = cursoJpaService.desactivarCurso(id);
         return new Resultado(200, ok ? "{\"mensaje\":\"Curso desactivado\"}" : "{\"error\":\"No se pudo desactivar\"}");
     }
 
     public Resultado activarCurso(int id) {
-        Curso c = cursoDAO.buscarPorId(id);
+        Curso c = cursoJpaService.buscarPorId(id);
         if (c == null) {
             return new Resultado(200, "{\"error\":\"Curso no encontrado\"}");
         }
         // Activar exige que el curso tenga una version aprobada.
-        if (!versionDAO.tieneVersionAprobada(id)) {
+        if (!versionService.tieneVersionAprobada(id)) {
             return new Resultado(200, "{\"error\":\"El curso necesita una version aprobada para activarse\"}");
         }
         c.activoCurso = true;
-        boolean ok = cursoDAO.actualizarCurso(c);
+        boolean ok = cursoJpaService.actualizarCurso(c);
         return new Resultado(200, ok ? "{\"mensaje\":\"Curso activado\"}" : "{\"error\":\"No se pudo activar\"}");
     }
 
@@ -707,7 +709,7 @@ public class CursoService {
                 return new Resultado(400, "{\"error\":\"El precio debe estar entre 0 y 1.000.000 COP\"}");
             }
         }
-        Curso cursoActual = cursoDAO.buscarPorId(id);
+        Curso cursoActual = cursoJpaService.buscarPorId(id);
         if (cursoActual == null) {
             return new Resultado(200, "{\"error\":\"Curso no encontrado\"}");
         }
@@ -715,7 +717,7 @@ public class CursoService {
         if (descripcion != null) cv.descripcionCursoVersion = descripcion;
         if (nivel != null && !nivel.trim().isEmpty()) cv.nivelDificultadCursoVersion = nivel.trim();
         if (precio != null) cursoActual.precioCurso = precio;
-        boolean ok = versionDAO.actualizarCursoVersion(cv) && cursoDAO.actualizarCurso(cursoActual);
+        boolean ok = versionService.actualizarCursoVersion(cv) && cursoJpaService.actualizarCurso(cursoActual);
         return new Resultado(200, ok ? "{\"mensaje\":\"Curso actualizado\"}" : "{\"error\":\"No se pudo actualizar el curso\"}");
     }
 
@@ -731,7 +733,7 @@ public class CursoService {
         curso.fechaCreacionCurso = new java.util.Date();
         curso.activoCurso = true;
         curso.precioCurso = precio;
-        if (!cursoDAO.crearCurso(idDocente, curso)) {
+        if (!cursoJpaService.crearCurso(idDocente, curso)) {
             return new Resultado(200, "{\"error\":\"No se pudo crear el curso\"}");
         }
         CursoVersion cv = new CursoVersion();
@@ -741,7 +743,7 @@ public class CursoService {
         cv.nivelDificultadCursoVersion = nivel != null ? nivel : "BASICO";
         cv.estadoCursoVersion = EstadoCursoVersion.BORRADOR;
         cv.umbralAprobacionCursoVersion = 60.0f;
-        if (!versionDAO.crearCursoVersion(curso.getIdCurso(), cv)) {
+        if (!versionService.crearCursoVersion(curso.getIdCurso(), cv)) {
             return new Resultado(200, "{\"error\":\"No se pudo crear la version\"}");
         }
         return new Resultado(200, "{\"mensaje\":\"Curso creado\",\"id\":" + curso.getIdCurso()
@@ -749,11 +751,11 @@ public class CursoService {
     }
 
     public Resultado eliminarCurso(int id) {
-        if (cursoDAO.tieneHistorialCurso(id)) {
+        if (cursoJpaService.tieneHistorialCurso(id)) {
             return new Resultado(409,
                     "{\"error\":\"No se puede eliminar: el curso tiene historial. Puedes desactivarlo.\"}");
         }
-        boolean ok = cursoDAO.eliminarCurso(id);
+        boolean ok = cursoJpaService.eliminarCurso(id);
         return new Resultado(200, ok ? "{\"mensaje\":\"Eliminado\"}" : "{\"error\":\"No se pudo eliminar\"}");
     }
 

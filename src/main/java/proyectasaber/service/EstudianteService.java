@@ -10,7 +10,6 @@ import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.ResultadoEvaluacion;
 import proyectasaber.domain.RetroalimentacionCurso;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
@@ -31,7 +30,7 @@ public class EstudianteService {
 
     private final EstudianteDAO estudianteDAO = new EstudianteDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
+    private final CursoVersionService cursoVersionService;
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
@@ -40,10 +39,12 @@ public class EstudianteService {
 
     public EstudianteService(RetroalimentacionCursoRepository retroalimentacionRepository,
                              ServicioEvaluacionIARepository servicioEvaluacionIARepository,
-                             ServicioEvaluacionIA servicioIA) {
+                             ServicioEvaluacionIA servicioIA,
+                             CursoVersionService cursoVersionService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
         this.servicioIA = servicioIA;
+        this.cursoVersionService = cursoVersionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -152,7 +153,7 @@ public class EstudianteService {
         // Contexto del curso y del estudiante para la retroalimentacion con IA.
         String contexto = "";
         try {
-            CursoVersion cv = cursoVersionDAO.buscarPorId(ins.idCursoVersion);
+            CursoVersion cv = cursoVersionService.buscarPorId(ins.idCursoVersion);
             Usuario u = usuarioDAO.buscarPorId(ins.idAprendiz);
             StringBuilder ctx = new StringBuilder();
             if (cv != null) {

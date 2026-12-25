@@ -155,6 +155,12 @@ public class AutorizacionDAO {
                 versionId, cursoId);
     }
 
+    public Integer versionAprobadaDeCurso(int cursoId) {
+        return entero("SELECT id_curso_version FROM curso_version "
+                + "WHERE id_curso = ? AND estado_curso_version = 'APROBADO' "
+                + "ORDER BY numero_version_curso_version DESC LIMIT 1", cursoId);
+    }
+
     public boolean existeUsuarioDocente(int usuarioId) {
         return existe("SELECT 1 FROM usuario WHERE id_usuario = ? AND rol_usuario = 'DOCENTE' LIMIT 1",
                 usuarioId);

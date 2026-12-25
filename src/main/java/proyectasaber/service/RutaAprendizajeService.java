@@ -6,8 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.domain.enums.EstadoInscripcion;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jpa.RutaAprendizajeRepository;
 import proyectasaber.util.LogUtil;
@@ -27,14 +25,15 @@ public class RutaAprendizajeService {
 
     private final RutaAprendizajeRepository repository;
     private final CursoEnRutaService cursoEnRutaService;
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
+    private final CursoVersionService versionService;
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
 
     public RutaAprendizajeService(RutaAprendizajeRepository repository,
-                                  CursoEnRutaService cursoEnRutaService) {
+                                  CursoEnRutaService cursoEnRutaService,
+                                  CursoVersionService versionService) {
         this.repository = repository;
         this.cursoEnRutaService = cursoEnRutaService;
+        this.versionService = versionService;
     }
 
     public RutaAprendizaje buscarPorId(int idRutaAprendizaje) {
@@ -102,9 +101,9 @@ public class RutaAprendizajeService {
         if (cursos.isEmpty()) return 0f;
         int completados = 0;
         for (CursoEnRuta ce : cursos) {
-            CursoVersion cv = cursoDAO.obtenerVersionAprobadaCurso(ce.idCurso);
+            CursoVersion cv = versionService.obtenerVersionAprobadaCurso(ce.idCurso);
             if (cv == null) {
-                List<CursoVersion> versiones = cursoVersionDAO.buscarPorCurso(ce.idCurso);
+                List<CursoVersion> versiones = versionService.buscarPorCurso(ce.idCurso);
                 if (!versiones.isEmpty()) cv = versiones.get(0);
             }
             if (cv != null) {

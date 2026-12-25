@@ -232,9 +232,7 @@ public final class Autorizacion {
 
     private static Integer versionAprobadaDeCurso(int cursoId) {
         // Se usa el estado de una version aprobada; el detalle exacto lo
-        // resuelven los DAO del curso.
-        proyectasaber.repository.jdbc.CursoDAO cursoDAO = new proyectasaber.repository.jdbc.CursoDAO();
-        proyectasaber.domain.CursoVersion cv = cursoDAO.obtenerVersionAprobadaCurso(cursoId);
-        return cv != null ? cv.getIdCursoVersion() : null;
+        // resuelve la consulta de autorizacion sobre curso_version.
+        return DAO.versionAprobadaDeCurso(cursoId);
     }
 }

@@ -10,8 +10,6 @@ import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoOralPendiente;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 
@@ -26,14 +24,18 @@ import java.util.List;
 public class DocenteService {
 
     private final DocenteDAO docenteDAO = new DocenteDAO();
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
-    public DocenteService(ReporteDesempenoService reporteDesempenoService) {
+    public DocenteService(ReporteDesempenoService reporteDesempenoService,
+                          CursoJpaService cursoJpaService,
+                          CursoVersionService versionService) {
         this.reporteDesempenoService = reporteDesempenoService;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -65,8 +67,8 @@ public class DocenteService {
     public String reportesJson(int docenteId) {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
-        for (Curso c : cursoDAO.listarPorDocente(docenteId)) {
-            for (CursoVersion cv : versionDAO.buscarPorCurso(c.getIdCurso())) {
+        for (Curso c : cursoJpaService.listarPorDocente(docenteId)) {
+            for (CursoVersion cv : versionService.buscarPorCurso(c.getIdCurso())) {
                 for (ReporteDesempeno r : reporteDesempenoService.buscarPorCursoVersion(cv.getIdCursoVersion())) {
                     if (!primero) sb.append(",");
                     sb.append("{\"id\":").append(r.getIdReporteDesempeno())
@@ -116,10 +118,10 @@ public class DocenteService {
     }
 
     public String estadisticasJson(int docenteId) {
-        int cursosActivos = cursoDAO.contarCursosActivos(docenteId);
-        int inscritos = cursoDAO.contarInscritosTotales(docenteId);
-        int certificados = cursoDAO.contarCertificados(docenteId);
-        float progreso = cursoDAO.promedioProgresoInscripciones(docenteId);
+        int cursosActivos = cursoJpaService.contarCursosActivos(docenteId);
+        int inscritos = cursoJpaService.contarInscritosTotales(docenteId);
+        int certificados = cursoJpaService.contarCertificados(docenteId);
+        float progreso = cursoJpaService.promedioProgresoInscripciones(docenteId);
         return "{\"cursosActivos\":" + cursosActivos
             + ",\"inscritos\":" + inscritos
             + ",\"certificados\":" + certificados

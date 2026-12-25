@@ -9,8 +9,6 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
-import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
@@ -28,15 +26,19 @@ public class AutodidactaService {
     private final AutodidactaDAO autodidactaDAO = new AutodidactaDAO();
     private final RutaAprendizajeService rutaService;
     private final CursoEnRutaService cursoEnRutaService;
-    private final CursoDAO cursoDAO = new CursoDAO();
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoJpaService cursoJpaService;
+    private final CursoVersionService versionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
 
     public AutodidactaService(RutaAprendizajeService rutaService,
-                              CursoEnRutaService cursoEnRutaService) {
+                              CursoEnRutaService cursoEnRutaService,
+                              CursoJpaService cursoJpaService,
+                              CursoVersionService versionService) {
         this.rutaService = rutaService;
         this.cursoEnRutaService = cursoEnRutaService;
+        this.cursoJpaService = cursoJpaService;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -90,12 +92,12 @@ public class AutodidactaService {
         List<CursoEnRuta> cursos = cursoEnRutaService.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje());
         for (int i = 0; i < cursos.size(); i++) {
             CursoEnRuta ce = cursos.get(i);
-            Curso c = cursoDAO.buscarPorId(ce.idCurso);
-            CursoVersion cv = cursoDAO.obtenerVersionAprobadaCurso(ce.idCurso);
+            Curso c = cursoJpaService.buscarPorId(ce.idCurso);
+            CursoVersion cv = versionService.obtenerVersionAprobadaCurso(ce.idCurso);
             boolean activo = c != null && c.activoCurso;
             boolean disponible = activo && cv != null;
             boolean inscrito = false;
-            for (CursoVersion cver : versionDAO.buscarPorCurso(ce.idCurso)) {
+            for (CursoVersion cver : versionService.buscarPorCurso(ce.idCurso)) {
                 if (versionesInscritas.contains(cver.getIdCursoVersion())) { inscrito = true; break; }
             }
             String titulo = cv != null ? cv.tituloCursoVersion
@@ -117,8 +119,8 @@ public class AutodidactaService {
     public String cursosDisponiblesJson() {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
-        for (Curso c : cursoDAO.listarTodos()) {
-            CursoVersion cv = cursoDAO.obtenerVersionAprobadaCurso(c.getIdCurso());
+        for (Curso c : cursoJpaService.listarTodos()) {
+            CursoVersion cv = versionService.obtenerVersionAprobadaCurso(c.getIdCurso());
             if (cv == null || !c.activoCurso) continue;
             if (!primero) sb.append(",");
             sb.append("{\"idCurso\":").append(c.getIdCurso())

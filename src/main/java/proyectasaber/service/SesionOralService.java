@@ -14,7 +14,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
@@ -51,7 +50,7 @@ public class SesionOralService {
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final TemaService temaService;
     private final ModuloService moduloService;
-    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+    private final CursoVersionService versionService;
     private final ServicioEvaluacionIA servicioIA;
     private final proyectasaber.repository.jdbc.AutorizacionDAO authDAO =
             new proyectasaber.repository.jdbc.AutorizacionDAO();
@@ -64,7 +63,8 @@ public class SesionOralService {
                              EvaluacionRepository evaluacionRepository,
                              TemaService temaService,
                              ModuloService moduloService,
-                             ServicioEvaluacionIA servicioIA) {
+                             ServicioEvaluacionIA servicioIA,
+                             CursoVersionService versionService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
@@ -73,6 +73,7 @@ public class SesionOralService {
         this.temaService = temaService;
         this.moduloService = moduloService;
         this.servicioIA = servicioIA;
+        this.versionService = versionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -410,7 +411,7 @@ public class SesionOralService {
         Modulo m = t != null ? moduloService.buscarPorId(t.idModulo) : null;
         StringBuilder sb = new StringBuilder();
         if (m != null) {
-            String contextoCurso = versionDAO.obtenerContextoIACursoVersion(m.idCursoVersion);
+            String contextoCurso = versionService.obtenerContextoIACursoVersion(m.idCursoVersion);
             if (contextoCurso != null && !contextoCurso.trim().isEmpty()) sb.append(contextoCurso);
             if (esTexto(m.tituloModulo)) sb.append("Modulo: ").append(m.tituloModulo.trim()).append("\n");
         }

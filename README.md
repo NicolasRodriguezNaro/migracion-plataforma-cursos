@@ -165,10 +165,15 @@ los recursos sean validos.
   - Control de intentos y limites (`intento_login`): `IntentoLoginService`,
     `LimiteAccionService` e `IntentoLoginRepository` (SQL nativo transaccional
     equivalente al DAO original).
-- Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
-  perfil `autodidacta`), cursos,
-  inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
-  configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.
+  - Cursos y versiones (`curso`, `curso_version`): `CursoJpaService` +
+    `CursoRepository` y `CursoVersionService` + `CursoVersionRepository`;
+    `InscripcionDAO` y `AutorizacionDAO` conservan sus consultas auxiliares
+    sobre `curso_version`.
+- Pendientes (siguen con los DAOs JDBC): usuarios/roles, perfiles
+  (administrador, docente, estudiante y autodidacta), inscripciones, recursos
+  multimedia, resultados de evaluacion, finanzas/pagos/facturas/suscripciones,
+  resumen global, sesion oral, mensajes de conversacion y recuperacion de
+  contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.
