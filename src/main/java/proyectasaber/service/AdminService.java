@@ -20,7 +20,6 @@ import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,7 +45,7 @@ public class AdminService {
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
     private final AdministradorDAO administradorDAO = new AdministradorDAO();
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
     private final DocenteDAO docenteDAO = new DocenteDAO();
     private final RecursoMultimediaJpaService recursoJpaService;
@@ -57,7 +56,8 @@ public class AdminService {
                         ConfiguracionPagosWompiService configuracionPagosWompiService,
                         CursoJpaService cursoJpaService,
                         CursoVersionService versionService,
-                        RecursoMultimediaJpaService recursoJpaService) {
+                        RecursoMultimediaJpaService recursoJpaService,
+                        UsuarioJpaService usuarioJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
@@ -65,6 +65,7 @@ public class AdminService {
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.recursoJpaService = recursoJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -93,7 +94,7 @@ public class AdminService {
             for (CursoVersion cv : versionService.buscarPorCurso(c.getIdCurso())) {
                 if (cv.estadoCursoVersion == EstadoCursoVersion.PENDIENTE) {
                     if (!primero) sb.append(",");
-                    Usuario docente = usuarioDAO.buscarPorId(c.idDocente);
+                    Usuario docente = usuarioJpaService.buscarPorId(c.idDocente);
                     String nombreDocente = docente != null ? docente.nombreUsuario : "";
                     sb.append("{\"id\":").append(cv.getIdCursoVersion())
                       .append(",\"titulo\":\"").append(escapeJson(cv.tituloCursoVersion)).append("\"")
@@ -140,7 +141,7 @@ public class AdminService {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Suscripcion s = lista.get(i);
-            Usuario u = usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion);
+            Usuario u = usuarioJpaService.buscarPorId(s.idUsuarioConSuscripcion);
             PlanSuscripcion plan = planSuscripcionService.buscarPorId(s.idPlanSuscripcion);
             sb.append("{\"id\":").append(s.getIdSuscripcion())
               .append(",\"estado\":\"").append(s.estadoSuscripcion != null ? s.estadoSuscripcion.name() : "").append("\"")
@@ -521,7 +522,8 @@ public class AdminService {
             conn.setAutoCommit(false);
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
-                        conn, a, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true);
+                        conn, a, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true,
+                        usuarioJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");
@@ -551,7 +553,7 @@ public class AdminService {
         boolean primero = true;
         for (Docente d : docenteDAO.listarTodos()) {
             if (d.aprobadoDocente) continue;
-            Usuario u = usuarioDAO.buscarPorId(d.getIdDocente());
+            Usuario u = usuarioJpaService.buscarPorId(d.getIdDocente());
             if (!primero) sb.append(",");
             sb.append("{\"id\":").append(d.getIdDocente())
               .append(",\"nombre\":\"").append(escapeJson(u != null ? u.nombreUsuario : "")).append("\"")

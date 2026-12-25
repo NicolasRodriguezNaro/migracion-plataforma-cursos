@@ -14,7 +14,6 @@ import proyectasaber.domain.enums.Rol;
 import proyectasaber.repository.jdbc.FacturaDAO;
 import proyectasaber.repository.jdbc.PagoDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.util.LogUtil;
 
 import java.math.BigDecimal;
@@ -40,13 +39,15 @@ public class PagoWompiService {
     private final PagoDAO pagoDAO = new PagoDAO();
     private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final FacturaDAO facturaDAO = new FacturaDAO();
 
     public PagoWompiService(PlanSuscripcionService planSuscripcionService,
-                            ConfiguracionPagosWompiService configuracionPagosWompiService) {
+                            ConfiguracionPagosWompiService configuracionPagosWompiService,
+                            UsuarioJpaService usuarioJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.configuracionPagosWompiService = configuracionPagosWompiService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -120,7 +121,7 @@ public class PagoWompiService {
             return new Resultado(403, "{\"error\":\"No autorizado\"}");
         }
         PlanSuscripcion plan = s != null ? planSuscripcionService.buscarPorId(s.idPlanSuscripcion) : null;
-        Usuario u = s != null ? usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion) : null;
+        Usuario u = s != null ? usuarioJpaService.buscarPorId(s.idUsuarioConSuscripcion) : null;
         String json = "{\"idFactura\":" + f.getIdFactura()
             + ",\"numeroFactura\":\"" + escapeJson(f.numeroFactura) + "\""
             + ",\"referenciaWompi\":\"" + escapeJson(f.referenciaWompiFactura) + "\""
@@ -146,7 +147,7 @@ public class PagoWompiService {
             return new ResultadoPdf(403, "{\"error\":\"No autorizado\"}", null, null);
         }
         PlanSuscripcion plan = s != null ? planSuscripcionService.buscarPorId(s.idPlanSuscripcion) : null;
-        Usuario u = s != null ? usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion) : null;
+        Usuario u = s != null ? usuarioJpaService.buscarPorId(s.idUsuarioConSuscripcion) : null;
 
         byte[] pdf = FacturaPdfGenerator.generarFactura(
                 f.numeroFactura,
@@ -179,7 +180,7 @@ public class PagoWompiService {
             return new Resultado(400, "{\"error\":\"Identificador de transaccion no valido\"}");
         }
 
-        Usuario u = usuarioDAO.buscarPorId(usuarioId);
+        Usuario u = usuarioJpaService.buscarPorId(usuarioId);
         if (u == null) {
             return new Resultado(200, "{\"error\":\"Usuario no encontrado\"}");
         }

@@ -184,10 +184,13 @@ los recursos sean validos.
     `RolJpaService` + `RolSistemaRepository`; el alta de usuarios internos
     conserva la transaccion JDBC y `AutorizacionDAO` mantiene la consulta
     auxiliar de colaborador academico.
-- Pendientes (siguen con los DAOs JDBC): usuarios y perfiles (administrador,
-  docente, estudiante y autodidacta), finanzas/pagos/facturas/suscripciones,
-  resumen global, sesion oral, mensajes de conversacion y recuperacion de
-  contrasena.
+  - Usuarios (`usuario`): `UsuarioJpaService` + `UsuarioRegistroRepository`
+    (entidad `UsuarioRegistro` traducida a la jerarquia de dominio `Usuario`);
+    las variantes con `Connection` conservan las transacciones JDBC de registro
+    y perfil.
+- Pendientes (siguen con los DAOs JDBC): perfiles (administrador, docente,
+  estudiante y autodidacta), finanzas/pagos/facturas/suscripciones, resumen
+  global, sesion oral, mensajes de conversacion y recuperacion de contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

@@ -9,7 +9,6 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.util.HashSet;
 import java.util.List;
@@ -27,19 +26,21 @@ public class AutodidactaService {
     private final CursoEnRutaService cursoEnRutaService;
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final InscripcionJpaService inscripcionJpaService;
 
     public AutodidactaService(RutaAprendizajeService rutaService,
                               CursoEnRutaService cursoEnRutaService,
                               CursoJpaService cursoJpaService,
                               CursoVersionService versionService,
-                              InscripcionJpaService inscripcionJpaService) {
+                              InscripcionJpaService inscripcionJpaService,
+                              UsuarioJpaService usuarioJpaService) {
         this.rutaService = rutaService;
         this.cursoEnRutaService = cursoEnRutaService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -212,7 +213,7 @@ public class AutodidactaService {
         if (datos.cargo() != null) a.cargoAutodidacta = datos.cargo();
         if (datos.areaInteres() != null) a.areaInteresAutodidacta = datos.areaInteres();
 
-        boolean okUsuario = usuarioDAO.actualizarUsuario(a);
+        boolean okUsuario = usuarioJpaService.actualizarUsuario(a);
         boolean okAuto = autodidactaDAO.actualizarAutodidacta(a);
         return new Resultado(200, (okUsuario || okAuto)
                 ? "{\"mensaje\":\"Perfil actualizado\"}"

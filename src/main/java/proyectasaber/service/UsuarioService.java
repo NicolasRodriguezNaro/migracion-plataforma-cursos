@@ -21,7 +21,6 @@ import proyectasaber.repository.jdbc.AutodidactaDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.util.LogUtil;
 
 import java.sql.Connection;
@@ -45,7 +44,7 @@ public class UsuarioService {
 
     private static final Logger LOG = Logger.getLogger(UsuarioService.class.getName());
 
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final SesionService sesionService;
     private final IntentoLoginService intentoLoginService;
     private final LimiteAccionService limiteAccionService;
@@ -56,12 +55,14 @@ public class UsuarioService {
                           SesionService sesionService,
                           IntentoLoginService intentoLoginService,
                           LimiteAccionService limiteAccionService,
-                          RolJpaService rolJpaService) {
+                          RolJpaService rolJpaService,
+                          UsuarioJpaService usuarioJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.sesionService = sesionService;
         this.intentoLoginService = intentoLoginService;
         this.limiteAccionService = limiteAccionService;
         this.rolJpaService = rolJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -97,15 +98,15 @@ public class UsuarioService {
     // ---------- Consultas ----------
 
     public Usuario buscarPorId(int id) {
-        return usuarioDAO.buscarPorId(id);
+        return usuarioJpaService.buscarPorId(id);
     }
 
     public Usuario buscarPorEmail(String email) {
-        return usuarioDAO.buscarPorEmail(email);
+        return usuarioJpaService.buscarPorEmail(email);
     }
 
     public List<Usuario> listarTodos() {
-        return usuarioDAO.listarTodos();
+        return usuarioJpaService.listarTodos();
     }
 
     public String toJson(Usuario u) {
@@ -152,7 +153,7 @@ public class UsuarioService {
         String claveIp = TokenUtil.hashToken("ip:" + ipIntento);
         intentoLoginService.limpiarAntiguos(LIMPIEZA_MS);
 
-        Usuario u = usuarioDAO.buscarPorEmail(loginEmail.trim());
+        Usuario u = usuarioJpaService.buscarPorEmail(loginEmail.trim());
         boolean credencialesOk = false;
         LoginConcurrencyGuard.Token permisoPbkdf2 = LoginConcurrencyGuard.adquirir(ipIntento);
         if (permisoPbkdf2 == null) {
@@ -164,7 +165,7 @@ public class UsuarioService {
             if (u != null && PasswordUtil.esHash(u.contrasenaHashUsuario)) {
                 credencialesOk = PasswordUtil.verificar(loginPass, u.contrasenaHashUsuario);
                 if (credencialesOk && PasswordUtil.necesitaRehash(u.contrasenaHashUsuario)) {
-                    usuarioDAO.actualizarContrasenaHashUsuario(u.emailUsuario,
+                    usuarioJpaService.actualizarContrasenaHashUsuario(u.emailUsuario,
                             PasswordUtil.hashear(loginPass));
                 }
             } else {
@@ -256,7 +257,7 @@ public class UsuarioService {
             return "{\"error\":\"Token invalido\"}";
         }
         String hash = TokenUtil.hashToken(token.trim());
-        Usuario u = usuarioDAO.buscarPorTokenVerificacion(hash);
+        Usuario u = usuarioJpaService.buscarPorTokenVerificacion(hash);
         if (u == null) {
             return "{\"error\":\"Token invalido o ya utilizado\"}";
         }
@@ -264,7 +265,7 @@ public class UsuarioService {
                 && u.fechaExpiracionVerificacionUsuario.before(new Date())) {
             return "{\"error\":\"El enlace expiro. Solicita un nuevo correo de verificacion.\"}";
         }
-        if (!usuarioDAO.marcarCorreoVerificado(u.getIdUsuario())) {
+        if (!usuarioJpaService.marcarCorreoVerificado(u.getIdUsuario())) {
             return "{\"error\":\"No se pudo verificar\"}";
         }
         if (u.rolUsuario == Rol.DOCENTE) {
@@ -297,7 +298,7 @@ public class UsuarioService {
             return generico;
         }
 
-        Usuario u = usuarioDAO.buscarPorEmail(email.trim());
+        Usuario u = usuarioJpaService.buscarPorEmail(email.trim());
         if (u == null || u.correoVerificadoUsuario
                 || !ConfiguracionBD.requiereVerificacionCorreo(u.rolUsuario != null ? u.rolUsuario.name() : null)) {
             return generico;
@@ -305,7 +306,7 @@ public class UsuarioService {
         String tokenPlano = TokenUtil.generarToken();
         String tokenHash = TokenUtil.hashToken(tokenPlano);
         Date exp = new Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L);
-        usuarioDAO.guardarTokenVerificacion(u.getIdUsuario(), tokenHash, exp);
+        usuarioJpaService.guardarTokenVerificacion(u.getIdUsuario(), tokenHash, exp);
         String enlace = baseUrl + "/verificar-correo.html?token=" + tokenPlano;
         CorreoService.ResultadoEnvio envio =
                 CorreoService.enviarVerificacionDocente(u.emailUsuario, u.nombreUsuario, enlace);
@@ -363,7 +364,7 @@ public class UsuarioService {
             return new Resultado(200, MENSAJE_REGISTRO_GENERICO);
         }
 
-        Usuario existente = usuarioDAO.buscarPorEmail(email);
+        Usuario existente = usuarioJpaService.buscarPorEmail(email);
         if (existente != null) {
             return new Resultado(200, MENSAJE_REGISTRO_GENERICO);
         }
@@ -395,7 +396,7 @@ public class UsuarioService {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                if (!usuarioDAO.crearUsuario(conn, u)) {
+                if (!usuarioJpaService.crearUsuario(conn, u)) {
                     throw new SQLException("No se pudo crear el usuario");
                 }
                 if (!crearPerfilRol(conn, u, datos)) {
@@ -512,7 +513,7 @@ public class UsuarioService {
      */
     public Resultado actualizarCuenta(int id, boolean esPropia, Integer sesionActualId,
             DatosPerfil datos, String baseUrl) throws Exception {
-        Usuario u = usuarioDAO.buscarPorId(id);
+        Usuario u = usuarioJpaService.buscarPorId(id);
         if (u == null) {
             return new Resultado(200, "{\"error\":\"Usuario no encontrado\"}");
         }
@@ -537,7 +538,7 @@ public class UsuarioService {
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
                         conn, u, emailOriginal, contrasenaCambiada,
-                        sesionConservar, baseUrl, false);
+                        sesionConservar, baseUrl, false, usuarioJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");
@@ -567,17 +568,17 @@ public class UsuarioService {
     // ---------- Administracion de usuarios ----------
 
     public boolean activarUsuario(int id) {
-        return usuarioDAO.activarUsuario(id);
+        return usuarioJpaService.activarUsuario(id);
     }
 
     public boolean desactivarUsuario(int id) {
-        return usuarioDAO.desactivarUsuario(id);
+        return usuarioJpaService.desactivarUsuario(id);
     }
 
     public String eliminarUsuario(int id) {
         // Por integridad de la base de datos no se borra la cuenta; se
         // deshabilita (activo_usuario = 0) y se cancelan sus suscripciones activas.
-        boolean deshabilitado = usuarioDAO.desactivarUsuario(id);
+        boolean deshabilitado = usuarioJpaService.desactivarUsuario(id);
         if (deshabilitado) {
             SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
             List<Suscripcion> subs = suscripcionDAO.buscarPorUsuarioConSuscripcion(id);
@@ -593,7 +594,7 @@ public class UsuarioService {
     }
 
     public Resultado aprobarDocente(int id) {
-        Usuario docente = usuarioDAO.buscarPorId(id);
+        Usuario docente = usuarioJpaService.buscarPorId(id);
         if (docente == null || docente.rolUsuario != Rol.DOCENTE) {
             return new Resultado(409, "{\"error\":\"El usuario no es un docente valido\"}");
         }

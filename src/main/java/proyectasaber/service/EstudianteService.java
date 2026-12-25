@@ -11,7 +11,6 @@ import proyectasaber.domain.ResultadoEvaluacion;
 import proyectasaber.domain.RetroalimentacionCurso;
 import proyectasaber.domain.Usuario;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
 
@@ -27,7 +26,7 @@ import java.util.List;
 public class EstudianteService {
 
     private final EstudianteDAO estudianteDAO = new EstudianteDAO();
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final CursoVersionService cursoVersionService;
     private final InscripcionJpaService inscripcionJpaService;
     private final ResultadoEvaluacionJpaService resultadoJpaService;
@@ -40,13 +39,15 @@ public class EstudianteService {
                              ServicioEvaluacionIA servicioIA,
                              CursoVersionService cursoVersionService,
                              InscripcionJpaService inscripcionJpaService,
-                             ResultadoEvaluacionJpaService resultadoJpaService) {
+                             ResultadoEvaluacionJpaService resultadoJpaService,
+                             UsuarioJpaService usuarioJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
         this.servicioIA = servicioIA;
         this.cursoVersionService = cursoVersionService;
         this.inscripcionJpaService = inscripcionJpaService;
         this.resultadoJpaService = resultadoJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -108,7 +109,8 @@ public class EstudianteService {
             conn.setAutoCommit(false);
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
-                        conn, e, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true);
+                        conn, e, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true,
+                        usuarioJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");
@@ -156,7 +158,7 @@ public class EstudianteService {
         String contexto = "";
         try {
             CursoVersion cv = cursoVersionService.buscarPorId(ins.idCursoVersion);
-            Usuario u = usuarioDAO.buscarPorId(ins.idAprendiz);
+            Usuario u = usuarioJpaService.buscarPorId(ins.idAprendiz);
             StringBuilder ctx = new StringBuilder();
             if (cv != null) {
                 ctx.append("Curso: ").append(cv.tituloCursoVersion);

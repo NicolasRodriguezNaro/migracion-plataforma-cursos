@@ -11,9 +11,9 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.service.RolJpaService;
 import proyectasaber.service.SesionService;
+import proyectasaber.service.UsuarioJpaService;
 
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -42,12 +42,14 @@ public class AuthFilter extends OncePerRequestFilter {
     public static final String ATTR_SESION_ID = "sesionId";
 
     private final SesionService sesionService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final RolJpaService rolJpaService;
 
-    public AuthFilter(SesionService sesionService, RolJpaService rolJpaService) {
+    public AuthFilter(SesionService sesionService, RolJpaService rolJpaService,
+                      UsuarioJpaService usuarioJpaService) {
         this.sesionService = sesionService;
         this.rolJpaService = rolJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     @Override
@@ -108,7 +110,7 @@ public class AuthFilter extends OncePerRequestFilter {
             rechazar(res, 401, "Sesion no valida o expirada");
             return;
         }
-        Usuario usuario = usuarioDAO.buscarPorId(sesion.idUsuario);
+        Usuario usuario = usuarioJpaService.buscarPorId(sesion.idUsuario);
         if (usuario == null || !usuario.activoUsuario) {
             SesionCookie.limpiar(req, res);
             rechazar(res, 401, "Sesion no valida o expirada");

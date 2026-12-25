@@ -117,15 +117,18 @@ public class FinanzasService {
     private final CursoVersionService versionService;
     private final ServicioPagosWompi wompi = new ServicioPagosWompi();
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
+    private final UsuarioJpaService usuarioJpaService;
 
     public FinanzasService(ConfiguracionPagosWompiService configuracionPagosWompiService,
                            CursoJpaService cursoJpaService,
                            CursoVersionService versionService,
-                           RolJpaService rolJpaService) {
+                           RolJpaService rolJpaService,
+                           UsuarioJpaService usuarioJpaService) {
         this.configuracionPagosWompiService = configuracionPagosWompiService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.rolJpaService = rolJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     // ------------------------------------------------------------------
@@ -1587,8 +1590,7 @@ public class FinanzasService {
         int recordatorios = 0;
         for (FinanzasDAO.SuscripcionCreador s : dao.suscripcionesPorVencer(5)) {
             try {
-                proyectasaber.repository.jdbc.UsuarioDAO usuarioDAO = new proyectasaber.repository.jdbc.UsuarioDAO();
-                proyectasaber.domain.Usuario u = usuarioDAO.buscarPorId(s.idUsuario);
+                proyectasaber.domain.Usuario u = usuarioJpaService.buscarPorId(s.idUsuario);
                 boolean enviado = false;
                 if (u != null && u.emailUsuario != null) {
                     String nombre = u.nombreUsuario != null ? u.nombreUsuario : "docente";

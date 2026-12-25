@@ -7,7 +7,6 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 
@@ -25,7 +24,7 @@ public class InscripcionService {
     private final InscripcionJpaService inscripcionJpaService;
     private final CursoVersionService versionService;
     private final CertificadoRepository certificadoRepository;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final CursoJpaService cursoJpaService;
     private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
@@ -36,13 +35,15 @@ public class InscripcionService {
                               CursoJpaService cursoJpaService,
                               CursoVersionService versionService,
                               InscripcionJpaService inscripcionJpaService,
-                              ResultadoEvaluacionJpaService resultadoJpaService) {
+                              ResultadoEvaluacionJpaService resultadoJpaService,
+                              UsuarioJpaService usuarioJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.certificadoRepository = certificadoRepository;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
         this.resultadoJpaService = resultadoJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -86,7 +87,7 @@ public class InscripcionService {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Inscripcion ins = lista.get(i);
-            Usuario u = usuarioDAO.buscarPorId(ins.idAprendiz);
+            Usuario u = usuarioJpaService.buscarPorId(ins.idAprendiz);
             sb.append("{\"id\":").append(ins.getIdInscripcion())
               .append(",\"fecha\":\"").append(ins.fechaInscripcion).append("\"")
               .append(",\"progreso\":").append(ins.progresoPorcentajeInscripcion)

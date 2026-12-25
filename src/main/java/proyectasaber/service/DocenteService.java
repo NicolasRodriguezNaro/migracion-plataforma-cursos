@@ -27,16 +27,19 @@ public class DocenteService {
     private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
     private final ResultadoEvaluacionJpaService resultadoJpaService;
+    private final UsuarioJpaService usuarioJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
     public DocenteService(ReporteDesempenoService reporteDesempenoService,
                           CursoJpaService cursoJpaService,
                           CursoVersionService versionService,
-                          ResultadoEvaluacionJpaService resultadoJpaService) {
+                          ResultadoEvaluacionJpaService resultadoJpaService,
+                          UsuarioJpaService usuarioJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.resultadoJpaService = resultadoJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -159,7 +162,8 @@ public class DocenteService {
             conn.setAutoCommit(false);
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
-                        conn, d, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true);
+                        conn, d, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true,
+                        usuarioJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");

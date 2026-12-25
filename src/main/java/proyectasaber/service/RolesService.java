@@ -3,7 +3,6 @@ package proyectasaber.service;
 import org.springframework.stereotype.Service;
 import proyectasaber.config.Conexion;
 import proyectasaber.domain.PasswordUtil;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -25,10 +24,11 @@ public class RolesService {
             "APROBADOR_FINANCIERO", "SOPORTE"));
 
     private final RolJpaService rolJpaService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
 
-    public RolesService(RolJpaService rolJpaService) {
+    public RolesService(RolJpaService rolJpaService, UsuarioJpaService usuarioJpaService) {
         this.rolJpaService = rolJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -153,7 +153,7 @@ public class RolesService {
             }
             idCurso = Integer.parseInt(idCursoParam);
         }
-        if (usuarioDAO.buscarPorEmail(email) != null) {
+        if (usuarioJpaService.buscarPorEmail(email) != null) {
             return new Resultado(409, "{\"error\":\"El correo ya esta registrado\"}");
         }
         boolean ok = rolJpaService.crearUsuarioInterno(nombre, email, PasswordUtil.hashear(contrasena), rol, idCurso);

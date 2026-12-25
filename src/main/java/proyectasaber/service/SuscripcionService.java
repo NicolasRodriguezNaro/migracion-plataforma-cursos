@@ -11,7 +11,6 @@ import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
 import proyectasaber.repository.jdbc.PagoDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.util.List;
 
@@ -26,10 +25,12 @@ public class SuscripcionService {
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PagoDAO pagoDAO = new PagoDAO();
     private final PlanSuscripcionService planSuscripcionService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
 
-    public SuscripcionService(PlanSuscripcionService planSuscripcionService) {
+    public SuscripcionService(PlanSuscripcionService planSuscripcionService,
+                              UsuarioJpaService usuarioJpaService) {
         this.planSuscripcionService = planSuscripcionService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -90,7 +91,7 @@ public class SuscripcionService {
     // ---------- Altas y cambios ----------
 
     private boolean esAdministrador(int usuarioId) {
-        Usuario u = usuarioDAO.buscarPorId(usuarioId);
+        Usuario u = usuarioJpaService.buscarPorId(usuarioId);
         return u != null && u.rolUsuario == Rol.ADMINISTRADOR;
     }
 
@@ -108,7 +109,7 @@ public class SuscripcionService {
         if (plan.tipoPlanPlanSuscripcion == TipoPlan.FREE) {
             return new Resultado(200, "{\"error\":\"Este plan es gratuito; no requiere pago\"}");
         }
-        Usuario usuarioPlan = usuarioDAO.buscarPorId(sesionId);
+        Usuario usuarioPlan = usuarioJpaService.buscarPorId(sesionId);
         if (usuarioPlan == null || plan.rolAplicablePlanSuscripcion == null
                 || usuarioPlan.rolUsuario != plan.rolAplicablePlanSuscripcion) {
             return new Resultado(200, "{\"error\":\"El plan no aplica a tu rol\"}");
@@ -158,7 +159,7 @@ public class SuscripcionService {
         if (plan.rolAplicablePlanSuscripcion == Rol.DOCENTE) {
             return new Resultado(200, "{\"error\":\"Los docentes usan los planes de creador Free/Pro en Finanzas y Plan\"}");
         }
-        Usuario u = usuarioDAO.buscarPorId(sesionId);
+        Usuario u = usuarioJpaService.buscarPorId(sesionId);
         if (u == null || plan.rolAplicablePlanSuscripcion == null
                 || u.rolUsuario != plan.rolAplicablePlanSuscripcion) {
             return new Resultado(200, "{\"error\":\"El plan no aplica a tu rol\"}");

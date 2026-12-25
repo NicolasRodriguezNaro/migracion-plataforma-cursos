@@ -6,7 +6,6 @@ import proyectasaber.domain.CertificadoPdfGenerator;
 import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
 
 import java.util.Date;
@@ -23,15 +22,17 @@ public class CertificadoService {
 
     private final CertificadoRepository certificadoRepository;
     private final InscripcionJpaService inscripcionJpaService;
-    private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final UsuarioJpaService usuarioJpaService;
     private final CursoVersionService cursoVersionService;
 
     public CertificadoService(CertificadoRepository certificadoRepository,
                               CursoVersionService cursoVersionService,
-                              InscripcionJpaService inscripcionJpaService) {
+                              InscripcionJpaService inscripcionJpaService,
+                              UsuarioJpaService usuarioJpaService) {
         this.certificadoRepository = certificadoRepository;
         this.cursoVersionService = cursoVersionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.usuarioJpaService = usuarioJpaService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -164,7 +165,7 @@ public class CertificadoService {
     }
 
     private String nombreDeUsuario(int idUsuario) {
-        Usuario u = usuarioDAO.buscarPorId(idUsuario);
+        Usuario u = usuarioJpaService.buscarPorId(idUsuario);
         if (u != null && u.nombreUsuario != null && !u.nombreUsuario.trim().isEmpty()) {
             return u.nombreUsuario.trim();
         }
