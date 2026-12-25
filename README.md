@@ -176,8 +176,12 @@ los recursos sean validos.
     `ResultadoEvaluacionJpaService` + `ResultadoEvaluacionRepository`; las
     variantes con `Connection` conservan la transaccion JDBC de
     `SesionOralService`.
+  - Recursos multimedia (`recurso_multimedia`):
+    `RecursoMultimediaJpaService` + `RecursoMultimediaRepository`;
+    `guardarConCuota` conserva la transaccion JDBC con bloqueo del docente y
+    control de cuota.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles, perfiles
-  (administrador, docente, estudiante y autodidacta), recursos multimedia,
+  (administrador, docente, estudiante y autodidacta),
   finanzas/pagos/facturas/suscripciones, resumen global, sesion oral, mensajes
   de conversacion y recuperacion de contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y

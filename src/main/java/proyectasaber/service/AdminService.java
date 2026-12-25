@@ -18,7 +18,6 @@ import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
 import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
@@ -50,20 +49,22 @@ public class AdminService {
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
     private final DocenteDAO docenteDAO = new DocenteDAO();
-    private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
+    private final RecursoMultimediaJpaService recursoJpaService;
 
     public AdminService(ReporteDesempenoService reporteDesempenoService,
                         ConfiguracionSistemaService configuracionSistemaService,
                         PlanSuscripcionService planSuscripcionService,
                         ConfiguracionPagosWompiService configuracionPagosWompiService,
                         CursoJpaService cursoJpaService,
-                        CursoVersionService versionService) {
+                        CursoVersionService versionService,
+                        RecursoMultimediaJpaService recursoJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
         this.configuracionPagosWompiService = configuracionPagosWompiService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.recursoJpaService = recursoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -572,7 +573,7 @@ public class AdminService {
     public String usoAlmacenamientoJson(int docenteId) {
         Docente d = docenteDAO.buscarPorId(docenteId);
         long cuota = d != null ? d.cuotaAlmacenamientoBytesDocente : 2147483648L;
-        long uso = recursoDAO.usoPorDocente(docenteId);
+        long uso = recursoJpaService.usoPorDocente(docenteId);
         return "{\"docenteId\":" + docenteId + ",\"usoBytes\":" + uso + ",\"cuotaBytes\":" + cuota + "}";
     }
 

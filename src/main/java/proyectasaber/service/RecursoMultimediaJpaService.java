@@ -1,138 +1,115 @@
-package proyectasaber.repository.jdbc;
+package proyectasaber.service;
 
+import org.springframework.stereotype.Service;
 import proyectasaber.config.Conexion;
-import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
 import proyectasaber.domain.RecursoMultimedia;
 import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.TipoRecurso;
-import java.util.logging.Logger;
+import proyectasaber.repository.jpa.RecursoMultimediaRepository;
 import proyectasaber.util.LogUtil;
 
-public class RecursoMultimediaDAO {
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Logger;
 
-    private static final Logger LOG = Logger.getLogger(RecursoMultimediaDAO.class.getName());
+/**
+ * Persistencia de recursos multimedia sobre Spring Data JPA. La operacion
+ * transaccional guardarConCuota conserva la conexion JDBC, el bloqueo
+ * FOR UPDATE del docente y la actualizacion atomica del tema.
+ */
+@Service
+public class RecursoMultimediaJpaService {
+
+    private static final Logger LOG = Logger.getLogger(RecursoMultimediaJpaService.class.getName());
 
     private static final String COLUMNAS = "id_recurso_multimedia, tipo_recurso_multimedia, url_recurso_multimedia, "
             + "formato_recurso_multimedia, duracion_segundos_recurso_multimedia, tamano_bytes_recurso_multimedia, id_tema ";
 
+    private final RecursoMultimediaRepository repository;
+
+    public RecursoMultimediaJpaService(RecursoMultimediaRepository repository) {
+        this.repository = repository;
+    }
+
     public RecursoMultimedia buscarPorId(int idRecursoMultimedia) {
-        String sql = "SELECT " + COLUMNAS
-                   + "FROM recurso_multimedia WHERE id_recurso_multimedia = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idRecursoMultimedia);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return mapear(rs);
-            }
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.buscarPorId", e);
+        try {
+            return repository.findById(idRecursoMultimedia).orElse(null);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.buscarPorId", e);
+            return null;
         }
-        return null;
     }
 
     public List<RecursoMultimedia> buscarPorTema(int idTema) {
-        List<RecursoMultimedia> lista = new ArrayList<>();
-        String sql = "SELECT " + COLUMNAS
-                   + "FROM recurso_multimedia WHERE id_tema = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idTema);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) lista.add(mapear(rs));
-            }
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.buscarPorTema", e);
+        try {
+            return repository.findByIdTema(idTema);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.buscarPorTema", e);
+            return new ArrayList<>();
         }
-        return lista;
     }
 
     public boolean crearRecursoMultimedia(RecursoMultimedia r) {
-        try (Connection conn = Conexion.getConnection()) {
-            return insertar(conn, r);
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.crearRecursoMultimedia", e);
-        }
-        return false;
-    }
-
-    private boolean insertar(Connection conn, RecursoMultimedia r) throws SQLException {
-        String sql = "INSERT INTO recurso_multimedia (tipo_recurso_multimedia, url_recurso_multimedia, "
-                   + "formato_recurso_multimedia, duracion_segundos_recurso_multimedia, tamano_bytes_recurso_multimedia, id_tema) VALUES (?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, r.tipoRecursoMultimedia != null ? r.tipoRecursoMultimedia.name() : "OTRO");
-            ps.setString(2, r.urlRecursoMultimedia);
-            ps.setString(3, r.formatoRecursoMultimedia);
-            ps.setInt(4, r.duracionSegundosRecursoMultimedia);
-            ps.setLong(5, Math.max(0L, r.tamanoBytesRecursoMultimedia));
-            ps.setInt(6, r.idTema);
-            int filas = ps.executeUpdate();
-            if (filas > 0) {
-                try (ResultSet keys = ps.getGeneratedKeys()) {
-                    if (keys.next()) r.setIdRecursoMultimedia(keys.getInt(1));
-                }
+        if (r == null) return false;
+        try {
+            if (r.tipoRecursoMultimedia == null) r.tipoRecursoMultimedia = TipoRecurso.OTRO;
+            r.tamanoBytesRecursoMultimedia = Math.max(0L, r.tamanoBytesRecursoMultimedia);
+            RecursoMultimedia guardado = repository.saveAndFlush(r);
+            if (guardado != null) {
+                r.setIdRecursoMultimedia(guardado.getIdRecursoMultimedia());
                 return true;
             }
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.crearRecursoMultimedia", e);
         }
         return false;
     }
 
     public boolean actualizarRecursoMultimedia(RecursoMultimedia r) {
-        String sql = "UPDATE recurso_multimedia SET tipo_recurso_multimedia = ?, url_recurso_multimedia = ?, "
-                   + "formato_recurso_multimedia = ?, duracion_segundos_recurso_multimedia = ?, tamano_bytes_recurso_multimedia = ? WHERE id_recurso_multimedia = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, r.tipoRecursoMultimedia != null ? r.tipoRecursoMultimedia.name() : null);
-            ps.setString(2, r.urlRecursoMultimedia);
-            ps.setString(3, r.formatoRecursoMultimedia);
-            ps.setInt(4, r.duracionSegundosRecursoMultimedia);
-            ps.setLong(5, Math.max(0L, r.tamanoBytesRecursoMultimedia));
-            ps.setInt(6, r.getIdRecursoMultimedia());
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.actualizarRecursoMultimedia", e);
+        if (r == null) return false;
+        try {
+            return repository.actualizarCampos(
+                    r.getIdRecursoMultimedia(), r.tipoRecursoMultimedia,
+                    r.urlRecursoMultimedia, r.formatoRecursoMultimedia,
+                    r.duracionSegundosRecursoMultimedia,
+                    Math.max(0L, r.tamanoBytesRecursoMultimedia)) > 0;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.actualizarRecursoMultimedia", e);
+            return false;
         }
-        return false;
     }
 
     /** JAVA-001: borra solo si el recurso pertenece al tema autorizado. */
     public boolean eliminarRecursoMultimedia(int idRecursoMultimedia, int idTema) {
-        String sql = "DELETE FROM recurso_multimedia WHERE id_recurso_multimedia = ? AND id_tema = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idRecursoMultimedia);
-            ps.setInt(2, idTema);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.eliminarRecursoMultimedia", e);
+        try {
+            return repository.eliminarPorIdYTema(idRecursoMultimedia, idTema) > 0;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.eliminarRecursoMultimedia", e);
+            return false;
         }
-        return false;
     }
 
     public boolean asignarRecursoMultimedia(int idRecursoMultimedia, int idTema) {
-        String sql = "UPDATE recurso_multimedia SET id_tema = ? WHERE id_recurso_multimedia = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idTema);
-            ps.setInt(2, idRecursoMultimedia);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.asignarRecursoMultimedia", e);
+        try {
+            return repository.asignarTema(idRecursoMultimedia, idTema) > 0;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.asignarRecursoMultimedia", e);
+            return false;
         }
-        return false;
     }
 
     public boolean desasignarRecursoMultimedia(int idRecursoMultimedia) {
-        String sql = "UPDATE recurso_multimedia SET id_tema = NULL WHERE id_recurso_multimedia = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idRecursoMultimedia);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.desasignarRecursoMultimedia", e);
+        try {
+            return repository.desasignarTema(idRecursoMultimedia) > 0;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.desasignarRecursoMultimedia", e);
+            return false;
         }
-        return false;
     }
 
     public String obtenerUrlDescargaRecursoMultimedia(int idRecursoMultimedia, int idUsuario) {
@@ -150,27 +127,10 @@ public class RecursoMultimediaDAO {
 
     /** Suma de bytes de los recursos del docente (para la cuota). */
     public long usoPorDocente(int idDocente) {
-        try (Connection conn = Conexion.getConnection()) {
-            return usoPorDocente(conn, idDocente);
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.usoPorDocente", e);
-        }
-        return 0L;
-    }
-
-    private long usoPorDocente(Connection conn, int idDocente) throws SQLException {
-        String sql = "SELECT COALESCE(SUM(r.tamano_bytes_recurso_multimedia),0) "
-                + "FROM recurso_multimedia r "
-                + "JOIN tema t ON t.id_tema = r.id_tema "
-                + "JOIN modulo m ON m.id_modulo = t.id_modulo "
-                + "JOIN curso_version cv ON cv.id_curso_version = m.id_curso_version "
-                + "JOIN curso c ON c.id_curso = cv.id_curso "
-                + "WHERE c.id_docente = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idDocente);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getLong(1);
-            }
+        try {
+            return repository.sumarBytesPorDocente(idDocente);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.usoPorDocente", e);
         }
         return 0L;
     }
@@ -180,25 +140,17 @@ public class RecursoMultimediaDAO {
      * transaccion. Primero bloquea la fila del docente (SELECT ... FOR UPDATE)
      * y solo despues calcula el uso real, de modo que dos cargas simultaneas
      * del mismo docente se serializan y no pueden superar la cuota.
-     *
-     * Si tema != null, tambien actualiza titulo, contenido y orden del tema en
-     * la misma transaccion. Las URLs eliminadas se devuelven para que el
-     * servlet borre los archivos fisicos solo despues del commit.
      */
     public ResultadoGuardado guardarConCuota(int idDocente, long cuota, int idTema,
             Tema tema, List<RecursoMultimedia> nuevos, List<Integer> idsEliminar) {
         ResultadoGuardado res = new ResultadoGuardado();
         res.cuota = cuota;
-        // JAVA-002: sin un docente resuelto no se puede validar la cuota.
-        // Se falla cerrado en lugar de omitir el control.
         if (idDocente <= 0) {
             return res;
         }
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                // La fila del docente se bloquea siempre: la cuota no es
-                // opcional aunque la resolucion de propiedad haya cambiado.
                 try (PreparedStatement ps = conn.prepareStatement(
                         "SELECT id_docente FROM docente WHERE id_docente = ? FOR UPDATE")) {
                     ps.setInt(1, idDocente);
@@ -289,12 +241,12 @@ public class RecursoMultimediaDAO {
                 try { conn.rollback(); } catch (SQLException ex) { }
                 res.urlsEliminadas.clear();
                 res.insertados.clear();
-                LogUtil.error(LOG, "RecursoMultimediaDAO.guardarConCuota", e);
+                LogUtil.error(LOG, "RecursoMultimediaJpaService.guardarConCuota", e);
             } finally {
                 try { conn.setAutoCommit(true); } catch (SQLException ex) { }
             }
         } catch (SQLException e) {
-            LogUtil.error(LOG, "RecursoMultimediaDAO.guardarConCuota", e);
+            LogUtil.error(LOG, "RecursoMultimediaJpaService.guardarConCuota", e);
         }
         return res;
     }
@@ -309,14 +261,60 @@ public class RecursoMultimediaDAO {
         public final List<RecursoMultimedia> insertados = new ArrayList<>();
     }
 
+    private boolean insertar(Connection conn, RecursoMultimedia r) throws SQLException {
+        String sql = "INSERT INTO recurso_multimedia (tipo_recurso_multimedia, url_recurso_multimedia, "
+                + "formato_recurso_multimedia, duracion_segundos_recurso_multimedia, tamano_bytes_recurso_multimedia, id_tema) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, r.tipoRecursoMultimedia != null ? r.tipoRecursoMultimedia.name() : "OTRO");
+            ps.setString(2, r.urlRecursoMultimedia);
+            ps.setString(3, r.formatoRecursoMultimedia);
+            ps.setInt(4, r.duracionSegundosRecursoMultimedia);
+            ps.setLong(5, Math.max(0L, r.tamanoBytesRecursoMultimedia));
+            ps.setInt(6, r.idTema);
+            int filas = ps.executeUpdate();
+            if (filas > 0) {
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) r.setIdRecursoMultimedia(keys.getInt(1));
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private long usoPorDocente(Connection conn, int idDocente) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(r.tamano_bytes_recurso_multimedia),0) "
+                + "FROM recurso_multimedia r "
+                + "JOIN tema t ON t.id_tema = r.id_tema "
+                + "JOIN modulo m ON m.id_modulo = t.id_modulo "
+                + "JOIN curso_version cv ON cv.id_curso_version = m.id_curso_version "
+                + "JOIN curso c ON c.id_curso = cv.id_curso "
+                + "WHERE c.id_docente = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idDocente);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getLong(1);
+            }
+        }
+        return 0L;
+    }
+
     private RecursoMultimedia mapear(ResultSet rs) throws SQLException {
         RecursoMultimedia r = new RecursoMultimedia();
         r.setIdRecursoMultimedia(rs.getInt("id_recurso_multimedia"));
-        try { r.tipoRecursoMultimedia = TipoRecurso.valueOf(rs.getString("tipo_recurso_multimedia")); } catch (Exception e) {}
+        try {
+            r.tipoRecursoMultimedia = TipoRecurso.valueOf(
+                    rs.getString("tipo_recurso_multimedia"));
+        } catch (Exception e) { }
         r.urlRecursoMultimedia = rs.getString("url_recurso_multimedia");
         r.formatoRecursoMultimedia = rs.getString("formato_recurso_multimedia");
         r.duracionSegundosRecursoMultimedia = rs.getInt("duracion_segundos_recurso_multimedia");
-        try { r.tamanoBytesRecursoMultimedia = rs.getLong("tamano_bytes_recurso_multimedia"); } catch (SQLException e) { r.tamanoBytesRecursoMultimedia = 0L; }
+        try {
+            r.tamanoBytesRecursoMultimedia = rs.getLong("tamano_bytes_recurso_multimedia");
+        } catch (SQLException e) {
+            r.tamanoBytesRecursoMultimedia = 0L;
+        }
         r.idTema = rs.getInt("id_tema");
         return r;
     }

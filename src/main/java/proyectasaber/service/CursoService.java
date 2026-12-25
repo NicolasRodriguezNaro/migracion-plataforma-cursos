@@ -15,9 +15,8 @@ import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.TipoRecurso;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
-import proyectasaber.repository.jdbc.RecursoMultimediaDAO.ResultadoGuardado;
 import proyectasaber.repository.jdbc.RolDAO;
+import proyectasaber.service.RecursoMultimediaJpaService.ResultadoGuardado;
 import proyectasaber.util.LogUtil;
 
 import java.io.File;
@@ -50,7 +49,7 @@ public class CursoService {
     private final CursoVersionService versionService;
     private final ModuloService moduloService;
     private final TemaService temaService;
-    private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
+    private final RecursoMultimediaJpaService recursoJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final RolDAO rolDAO = new RolDAO();
     private final AlmacenamientoService almacenamiento;
@@ -59,12 +58,14 @@ public class CursoService {
                         ModuloService moduloService,
                         TemaService temaService,
                         CursoJpaService cursoJpaService,
-                        CursoVersionService versionService) {
+                        CursoVersionService versionService,
+                        RecursoMultimediaJpaService recursoJpaService) {
         this.almacenamiento = almacenamiento;
         this.moduloService = moduloService;
         this.temaService = temaService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.recursoJpaService = recursoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -174,7 +175,7 @@ public class CursoService {
     public String usoAlmacenamientoJson(int idDocente) {
         Docente d = new DocenteDAO().buscarPorId(idDocente);
         long cuota = d != null ? d.cuotaAlmacenamientoBytesDocente : 2147483648L;
-        long uso = recursoDAO.usoPorDocente(idDocente);
+        long uso = recursoJpaService.usoPorDocente(idDocente);
         return "{\"docenteId\":" + idDocente + ",\"usoBytes\":" + uso + ",\"cuotaBytes\":" + cuota + "}";
     }
 
@@ -238,7 +239,7 @@ public class CursoService {
     }
 
     public String recursosJson(int temaId, int usuarioRec) {
-        List<RecursoMultimedia> lista = recursoDAO.buscarPorTema(temaId);
+        List<RecursoMultimedia> lista = recursoJpaService.buscarPorTema(temaId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             RecursoMultimedia r = lista.get(i);
@@ -249,7 +250,7 @@ public class CursoService {
               .append(",\"nombre\":\"").append(escapeJson(almacenamiento.nombreArchivo(r.urlRecursoMultimedia))).append("\"")
               .append(",\"duracionSegundos\":").append(r.duracionSegundosRecursoMultimedia)
               .append(",\"tamanoBytes\":").append(r.tamanoBytesRecursoMultimedia)
-              .append(",\"reproducible\":").append(recursoDAO.esReproducibleRecursoMultimedia(r.getIdRecursoMultimedia()))
+              .append(",\"reproducible\":").append(recursoJpaService.esReproducibleRecursoMultimedia(r.getIdRecursoMultimedia()))
               .append(",\"idTema\":").append(r.idTema).append("}");
             if (i < lista.size() - 1) sb.append(",");
         }
@@ -372,7 +373,7 @@ public class CursoService {
     private List<String> urlsDeTema(int idTema) {
         List<String> urls = new ArrayList<>();
         try {
-            for (RecursoMultimedia r : recursoDAO.buscarPorTema(idTema)) {
+            for (RecursoMultimedia r : recursoJpaService.buscarPorTema(idTema)) {
                 if (r.urlRecursoMultimedia != null) urls.add(r.urlRecursoMultimedia);
             }
         } catch (Exception e) { }
@@ -450,7 +451,7 @@ public class CursoService {
         long cuota = cuotaDeDocente(docenteRec);
         List<RecursoMultimedia> nuevos = new ArrayList<>();
         nuevos.add(r);
-        ResultadoGuardado res = recursoDAO.guardarConCuota(
+        ResultadoGuardado res = recursoJpaService.guardarConCuota(
                 docenteRec, cuota, temaId, null,
                 nuevos, Collections.<Integer>emptyList());
         if (res.cuotaExcedida) {
@@ -495,7 +496,7 @@ public class CursoService {
                     return new Resultado(400, "{\"error\":\"Identificador de recurso invalido\"}");
                 }
                 if (!vistos.add(idRec)) continue;
-                RecursoMultimedia rr = recursoDAO.buscarPorId(idRec);
+                RecursoMultimedia rr = recursoJpaService.buscarPorId(idRec);
                 if (rr == null) continue;
                 // Un recurso de otro tema/version/docente no se puede eliminar desde este tema.
                 if (rr.idTema != idTema) {
@@ -547,7 +548,7 @@ public class CursoService {
         t.contenidoTema = contenido;
         t.ordenTema = orden;
         long cuota = cuotaDeDocente(docenteTema);
-        ResultadoGuardado res = recursoDAO.guardarConCuota(
+        ResultadoGuardado res = recursoJpaService.guardarConCuota(
                 docenteTema, cuota, idTema, t,
                 nuevos, idsEliminar);
 
@@ -569,11 +570,11 @@ public class CursoService {
     }
 
     public Resultado eliminarRecurso(int idRecurso) {
-        RecursoMultimedia rr = recursoDAO.buscarPorId(idRecurso);
+        RecursoMultimedia rr = recursoJpaService.buscarPorId(idRecurso);
         if (rr == null) {
             return new Resultado(404, "{\"error\":\"Recurso no encontrado\"}");
         }
-        boolean ok = recursoDAO.eliminarRecursoMultimedia(idRecurso, rr.idTema);
+        boolean ok = recursoJpaService.eliminarRecursoMultimedia(idRecurso, rr.idTema);
         if (ok) almacenamiento.borrarFisico(rr.urlRecursoMultimedia);
         return new Resultado(200, ok ? "{\"mensaje\":\"Eliminado\"}" : "{\"error\":\"No se pudo eliminar\"}");
     }
@@ -646,7 +647,7 @@ public class CursoService {
                 nuevoTema.idModulo = nuevoModulo.getIdModulo();
                 if (!temaService.crearTema(nuevoTema)) continue;
 
-                for (RecursoMultimedia r : recursoDAO.buscarPorTema(t.getIdTema())) {
+                for (RecursoMultimedia r : recursoJpaService.buscarPorTema(t.getIdTema())) {
                     RecursoMultimedia nr = new RecursoMultimedia();
                     nr.tipoRecursoMultimedia = r.tipoRecursoMultimedia;
                     nr.urlRecursoMultimedia = r.urlRecursoMultimedia;
@@ -654,7 +655,7 @@ public class CursoService {
                     nr.duracionSegundosRecursoMultimedia = r.duracionSegundosRecursoMultimedia;
                     nr.tamanoBytesRecursoMultimedia = r.tamanoBytesRecursoMultimedia;
                     nr.idTema = nuevoTema.getIdTema();
-                    recursoDAO.crearRecursoMultimedia(nr);
+                    recursoJpaService.crearRecursoMultimedia(nr);
                 }
             }
         }
