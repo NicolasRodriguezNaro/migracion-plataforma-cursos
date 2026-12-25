@@ -10,10 +10,8 @@ import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
-import proyectasaber.repository.jdbc.CursoEnRutaDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
-import proyectasaber.repository.jdbc.RutaAprendizajeDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.util.HashSet;
@@ -28,12 +26,18 @@ import java.util.Set;
 public class AutodidactaService {
 
     private final AutodidactaDAO autodidactaDAO = new AutodidactaDAO();
-    private final RutaAprendizajeDAO rutaDAO = new RutaAprendizajeDAO();
-    private final CursoEnRutaDAO cursoEnRutaDAO = new CursoEnRutaDAO();
+    private final RutaAprendizajeService rutaService;
+    private final CursoEnRutaService cursoEnRutaService;
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+
+    public AutodidactaService(RutaAprendizajeService rutaService,
+                              CursoEnRutaService cursoEnRutaService) {
+        this.rutaService = rutaService;
+        this.cursoEnRutaService = cursoEnRutaService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -47,12 +51,12 @@ public class AutodidactaService {
     // ---------- Lecturas (GET) ----------
 
     public String rutasJson(int autodidactaId) {
-        List<RutaAprendizaje> lista = rutaDAO.buscarPorAutodidacta(autodidactaId);
+        List<RutaAprendizaje> lista = rutaService.buscarPorAutodidacta(autodidactaId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             RutaAprendizaje r = lista.get(i);
-            int numCursos = cursoEnRutaDAO.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje()).size();
-            float avance = rutaDAO.calcularAvanceRutaAprendizaje(r.getIdRutaAprendizaje(), autodidactaId);
+            int numCursos = cursoEnRutaService.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje()).size();
+            float avance = rutaService.calcularAvanceRutaAprendizaje(r.getIdRutaAprendizaje(), autodidactaId);
             sb.append("{\"id\":").append(r.getIdRutaAprendizaje())
               .append(",\"nombre\":\"").append(escapeJson(r.nombreRutaAprendizaje)).append("\"")
               .append(",\"nivel\":").append(r.nivelRutaAprendizaje)
@@ -65,11 +69,11 @@ public class AutodidactaService {
     }
 
     public RutaAprendizaje buscarRuta(int id) {
-        return rutaDAO.buscarPorId(id);
+        return rutaService.buscarPorId(id);
     }
 
     public CursoEnRuta buscarCursoEnRuta(int id) {
-        return cursoEnRutaDAO.buscarPorId(id);
+        return cursoEnRutaService.buscarPorId(id);
     }
 
     public String rutaJson(RutaAprendizaje r) {
@@ -83,7 +87,7 @@ public class AutodidactaService {
         for (Inscripcion ins : inscripcionDAO.buscarPorAprendiz(r.idAutodidacta)) {
             versionesInscritas.add(ins.idCursoVersion);
         }
-        List<CursoEnRuta> cursos = cursoEnRutaDAO.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje());
+        List<CursoEnRuta> cursos = cursoEnRutaService.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje());
         for (int i = 0; i < cursos.size(); i++) {
             CursoEnRuta ce = cursos.get(i);
             Curso c = cursoDAO.buscarPorId(ce.idCurso);
@@ -146,7 +150,7 @@ public class AutodidactaService {
         r.nivelRutaAprendizaje = parseInt(nivelParam, 1);
         r.descripcionRutaAprendizaje = descripcion;
         r.idAutodidacta = sesionId; // la ruta siempre es de la sesion
-        boolean ok = rutaDAO.crearRutaAprendizaje(r);
+        boolean ok = rutaService.crearRutaAprendizaje(r);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Ruta creada\",\"id\":" + r.getIdRutaAprendizaje() + "}"
                 : "{\"error\":\"No se pudo crear la ruta\"}");
@@ -156,34 +160,34 @@ public class AutodidactaService {
         if (nombre != null && !nombre.isEmpty()) r.nombreRutaAprendizaje = nombre;
         if (nivel != null && !nivel.isEmpty()) r.nivelRutaAprendizaje = parseInt(nivel, r.nivelRutaAprendizaje);
         if (descripcion != null) r.descripcionRutaAprendizaje = descripcion;
-        boolean ok = rutaDAO.actualizarRutaAprendizaje(r);
+        boolean ok = rutaService.actualizarRutaAprendizaje(r);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Ruta actualizada\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");
     }
 
     public boolean eliminarRuta(int idRuta) {
-        return rutaDAO.eliminarRutaAprendizaje(idRuta);
+        return rutaService.eliminarRutaAprendizaje(idRuta);
     }
 
     public boolean existeCursoEnRuta(int rutaId, int cursoId) {
-        return cursoEnRutaDAO.existeCursoEnRuta(rutaId, cursoId);
+        return cursoEnRutaService.existeCursoEnRuta(rutaId, cursoId);
     }
 
     public boolean agregarCurso(int rutaId, int cursoId, int orden) {
-        return cursoEnRutaDAO.asignarCursoEnRuta(rutaId, cursoId, orden);
+        return cursoEnRutaService.asignarCursoEnRuta(rutaId, cursoId, orden);
     }
 
     public boolean quitarCurso(int idCursoEnRuta) {
-        return cursoEnRutaDAO.eliminarCursoEnRuta(idCursoEnRuta);
+        return cursoEnRutaService.eliminarCursoEnRuta(idCursoEnRuta);
     }
 
     public boolean cambiarOrden(int idCursoEnRuta, int nuevoOrden) {
-        return cursoEnRutaDAO.cambiarOrdenCursoEnRuta(idCursoEnRuta, nuevoOrden);
+        return cursoEnRutaService.cambiarOrdenCursoEnRuta(idCursoEnRuta, nuevoOrden);
     }
 
     public boolean guardarCursosRuta(int rutaId, List<Integer> idsCursos) {
-        return cursoEnRutaDAO.reemplazarCursosDeRuta(rutaId, idsCursos);
+        return cursoEnRutaService.reemplazarCursosDeRuta(rutaId, idsCursos);
     }
 
     // ---------- Perfil ----------

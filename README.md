@@ -149,7 +149,11 @@ los recursos sean validos.
     `PlanSuscripcionRepository` (beneficios TEXT mapeados a lista).
   - Preguntas de evaluacion (`pregunta`): `PreguntaService` +
     `PreguntaRepository` (opciones TEXT en JSON mapeadas a lista).
-- Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones, cursos,
+  - Rutas de aprendizaje (`ruta_aprendizaje`, `curso_en_ruta`):
+    `RutaAprendizajeService`, `CursoEnRutaService` y sus repositorios
+    (altas y reordenamientos transaccionales con clave unica).
+- Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones (incluido el
+  perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
   configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
