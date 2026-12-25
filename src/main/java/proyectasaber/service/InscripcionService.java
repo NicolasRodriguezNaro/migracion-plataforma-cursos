@@ -6,13 +6,13 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.CertificadoDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.repository.jpa.CertificadoRepository;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 
 import java.math.BigDecimal;
@@ -28,15 +28,17 @@ public class InscripcionService {
 
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
-    private final CertificadoDAO certificadoDAO = new CertificadoDAO();
+    private final CertificadoRepository certificadoRepository;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoDAO cursoDAO = new CursoDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final SesionEvaluacionOralDAO sesionOralDAO = new SesionEvaluacionOralDAO();
 
-    public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository) {
+    public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository,
+                              CertificadoRepository certificadoRepository) {
         this.retroalimentacionRepository = retroalimentacionRepository;
+        this.certificadoRepository = certificadoRepository;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -50,7 +52,7 @@ public class InscripcionService {
         float totalProgreso = 0f;
         for (Inscripcion ins : inscripciones) totalProgreso += ins.progresoPorcentajeInscripcion;
         float promedio = inscripciones.isEmpty() ? 0f : totalProgreso / inscripciones.size();
-        int certificados = certificadoDAO.buscarPorAprendiz(estudianteId).size();
+        int certificados = certificadoRepository.buscarPorAprendiz(estudianteId).size();
         return "{\"inscripciones\":" + inscripciones.size()
                 + ",\"progreso\":" + (Math.round(promedio * 10) / 10.0f)
                 + ",\"certificados\":" + certificados + "}";
@@ -199,7 +201,7 @@ public class InscripcionService {
     // ---------- Baja ----------
 
     public Resultado eliminar(int idInscripcion) {
-        boolean tieneHistorial = certificadoDAO.buscarPorInscripcion(idInscripcion) != null
+        boolean tieneHistorial = certificadoRepository.findFirstByIdInscripcion(idInscripcion).isPresent()
                 || !resultadoDAO.buscarPorInscripcion(idInscripcion).isEmpty()
                 || retroalimentacionRepository.findByIdInscripcion(idInscripcion).isPresent()
                 || !sesionOralDAO.buscarPorInscripcion(idInscripcion).isEmpty();

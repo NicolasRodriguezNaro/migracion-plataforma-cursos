@@ -3,13 +3,18 @@ package proyectasaber.service;
 import org.springframework.stereotype.Service;
 import proyectasaber.domain.Certificado;
 import proyectasaber.domain.CertificadoPdfGenerator;
+import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.CertificadoDAO;
+import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.repository.jpa.CertificadoRepository;
 
+import java.util.Date;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Certificados: verificacion publica, listado, emision y generacion del PDF.
@@ -18,9 +23,14 @@ import java.util.List;
 @Service
 public class CertificadoService {
 
-    private final CertificadoDAO certificadoDAO = new CertificadoDAO();
+    private final CertificadoRepository certificadoRepository;
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+    private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+
+    public CertificadoService(CertificadoRepository certificadoRepository) {
+        this.certificadoRepository = certificadoRepository;
+    }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
     public record Resultado(int status, String json) {
@@ -31,7 +41,8 @@ public class CertificadoService {
     }
 
     public String verificarJson(String codigo) {
-        Certificado c = certificadoDAO.buscarPorCodigo(codigo);
+        Certificado c = certificadoRepository
+                .findByCodigoVerificacionCertificado(codigo).orElse(null);
         if (c == null) {
             return "{\"valido\":false}";
         }
@@ -48,7 +59,7 @@ public class CertificadoService {
     }
 
     public String misCertificadosJson(int estudianteId) {
-        List<Certificado> lista = certificadoDAO.buscarPorAprendiz(estudianteId);
+        List<Certificado> lista = certificadoRepository.buscarPorAprendiz(estudianteId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Certificado c = lista.get(i);
@@ -70,7 +81,8 @@ public class CertificadoService {
         if (ins == null) {
             return new ResultadoPdf(200, "{\"error\":\"No existe inscripcion para este curso\"}", null);
         }
-        Certificado cert = certificadoDAO.buscarPorInscripcion(ins.getIdInscripcion());
+        Certificado cert = certificadoRepository
+                .findFirstByIdInscripcion(ins.getIdInscripcion()).orElse(null);
         if (cert == null) {
             return new ResultadoPdf(200, "{\"error\":\"No existe certificado. Generelo primero.\"}", null);
         }
@@ -103,21 +115,50 @@ public class CertificadoService {
                     "{\"error\":\"Aun no completas el curso. El certificado se emite al llegar al 100% del progreso\"}");
         }
 
-        Certificado existente = certificadoDAO.buscarPorInscripcion(ins.getIdInscripcion());
+        Certificado existente = certificadoRepository
+                .findFirstByIdInscripcion(ins.getIdInscripcion()).orElse(null);
         if (existente != null) {
             return new Resultado(200, "{\"mensaje\":\"Certificado ya existe\",\"id\":"
                     + existente.getIdCertificado() + ",\"codigo\":\""
                     + escapeJson(existente.codigoVerificacionCertificado) + "\"}");
         }
 
-        boolean ok = certificadoDAO.emitirCertificado(ins.getIdInscripcion());
-        if (ok) {
-            Certificado cert = certificadoDAO.buscarPorInscripcion(ins.getIdInscripcion());
+        Certificado cert = emitirCertificado(ins.getIdInscripcion());
+        if (cert != null) {
             return new Resultado(200, "{\"mensaje\":\"Certificado generado\",\"id\":"
-                    + (cert != null ? cert.getIdCertificado() : 0) + ",\"codigo\":\""
-                    + (cert != null ? escapeJson(cert.codigoVerificacionCertificado) : "") + "\"}");
+                    + cert.getIdCertificado() + ",\"codigo\":\""
+                    + escapeJson(cert.codigoVerificacionCertificado) + "\"}");
         }
         return new Resultado(200, "{\"error\":\"No se pudo generar certificado\"}");
+    }
+
+    /** Equivalente a CertificadoDAO.emitirCertificado usando el repositorio JPA. */
+    private Certificado emitirCertificado(int idInscripcion) {
+        try {
+            Inscripcion ins = inscripcionDAO.buscarPorId(idInscripcion);
+            if (ins == null) return null;
+            Optional<Certificado> existente =
+                    certificadoRepository.findFirstByIdInscripcion(idInscripcion);
+            if (existente.isPresent()) return existente.get();
+
+            CursoVersion cv = versionDAO.buscarPorId(ins.idCursoVersion);
+            if (cv == null) return null;
+
+            Certificado c = new Certificado();
+            c.codigoVerificacionCertificado =
+                    "CERT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            c.fechaEmisionCertificado = new Date();
+            c.firmaDigitalCertificado = "FIRMA-" + System.currentTimeMillis();
+            c.tituloCursoSnapshotCertificado = cv.tituloCursoVersion;
+            c.descripcionCursoSnapshotCertificado = cv.descripcionCursoVersion;
+            c.numeroVersionCursoCertificado = cv.numeroVersionCursoVersion;
+            c.idInscripcion = idInscripcion;
+            c.idCursoVersion = cv.getIdCursoVersion();
+            return certificadoRepository.save(c);
+        } catch (Exception e) {
+            System.err.println("No se pudo emitir certificado: " + e.getMessage());
+            return null;
+        }
     }
 
     private String nombreDeUsuario(int idUsuario) {

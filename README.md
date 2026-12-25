@@ -140,6 +140,7 @@ los recursos sean validos.
   - Retroalimentacion de curso (`retroalimentacion_curso`): `RetroalimentacionCursoRepository`.
   - Reportes de desempeno (`reporte_desempeno`): `ReporteDesempenoService` + `ReporteDesempenoRepository`.
   - Tickets de evaluacion oral (`ticket_oral`): `TicketOralStore` como bean Spring + `TicketOralRepository`.
+  - Certificados (`certificado`): `CertificadoService` + `CertificadoRepository`.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones, cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
   configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.
