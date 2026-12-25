@@ -208,9 +208,19 @@ public class SuscripcionDAO {
     }
 
     public boolean esGratuitaSuscripcion(int idSuscripcion) {
-        Suscripcion s = buscarPorId(idSuscripcion);
-        if (s == null) return false;
-        return new PlanSuscripcionDAO().esGratuitoPlanSuscripcion(s.idPlanSuscripcion);
+        String sql = "SELECT p.tipo_plan_plan_suscripcion FROM suscripcion s "
+                + "INNER JOIN plan_suscripcion p ON s.id_plan_suscripcion = p.id_plan_suscripcion "
+                + "WHERE s.id_suscripcion = ?";
+        try (Connection conn = Conexion.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idSuscripcion);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return "FREE".equals(rs.getString(1));
+            }
+        } catch (SQLException e) {
+            LogUtil.error(LOG, "SuscripcionDAO.esGratuitaSuscripcion", e);
+        }
+        return false;
     }
 
     private Suscripcion mapear(ResultSet rs) throws SQLException {

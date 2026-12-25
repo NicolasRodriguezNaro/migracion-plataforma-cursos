@@ -10,7 +10,6 @@ import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
 import proyectasaber.repository.jdbc.PagoDAO;
-import proyectasaber.repository.jdbc.PlanSuscripcionDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
@@ -26,8 +25,12 @@ public class SuscripcionService {
 
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PagoDAO pagoDAO = new PagoDAO();
-    private final PlanSuscripcionDAO planDAO = new PlanSuscripcionDAO();
+    private final PlanSuscripcionService planSuscripcionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
+
+    public SuscripcionService(PlanSuscripcionService planSuscripcionService) {
+        this.planSuscripcionService = planSuscripcionService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -50,7 +53,7 @@ public class SuscripcionService {
 
     public String toJsonConPlan(Suscripcion s) {
         String base = toJson(s);
-        PlanSuscripcion plan = planDAO.buscarPorId(s.idPlanSuscripcion);
+        PlanSuscripcion plan = planSuscripcionService.buscarPorId(s.idPlanSuscripcion);
         String nombre = plan != null ? plan.nombrePlanSuscripcion : "";
         String tipo = (plan != null && plan.tipoPlanPlanSuscripcion != null) ? plan.tipoPlanPlanSuscripcion.name() : "";
         return base.substring(0, base.length() - 1)
@@ -95,7 +98,7 @@ public class SuscripcionService {
         if (sesionId == null || esAdministrador(sesionId)) {
             return new Resultado(200, "{\"error\":\"El administrador no puede tener suscripciones\"}");
         }
-        PlanSuscripcion plan = planDAO.buscarPorId(planId);
+        PlanSuscripcion plan = planSuscripcionService.buscarPorId(planId);
         if (plan == null || !plan.activoPlanSuscripcion) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado o inactivo\"}");
         }
@@ -144,7 +147,7 @@ public class SuscripcionService {
         if (sesionId == null || esAdministrador(sesionId)) {
             return new Resultado(200, "{\"error\":\"El administrador no puede tener suscripciones\"}");
         }
-        PlanSuscripcion plan = planDAO.buscarPorId(planId);
+        PlanSuscripcion plan = planSuscripcionService.buscarPorId(planId);
         if (plan == null) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado\"}");
         }

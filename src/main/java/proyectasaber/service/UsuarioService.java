@@ -22,7 +22,6 @@ import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.IntentoLoginDAO;
 import proyectasaber.repository.jdbc.LimiteAccionDAO;
-import proyectasaber.repository.jdbc.PlanSuscripcionDAO;
 import proyectasaber.repository.jdbc.RolDAO;
 import proyectasaber.repository.jdbc.SesionDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
@@ -54,6 +53,11 @@ public class UsuarioService {
     private final SesionDAO sesionDAO = new SesionDAO();
     private final IntentoLoginDAO intentoLoginDAO = new IntentoLoginDAO();
     private final RolDAO rolDAO = new RolDAO();
+    private final PlanSuscripcionService planSuscripcionService;
+
+    public UsuarioService(PlanSuscripcionService planSuscripcionService) {
+        this.planSuscripcionService = planSuscripcionService;
+    }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
     // contrasena correcta siempre puede iniciar sesion y limpia los contadores.
@@ -484,7 +488,7 @@ public class UsuarioService {
         // de finanzas; no necesitan una suscripcion legacy en plan_suscripcion.
         if (u.rolUsuario == null || u.rolUsuario == Rol.ADMINISTRADOR
                 || u.rolUsuario == Rol.DOCENTE) return true;
-        PlanSuscripcion plan = new PlanSuscripcionDAO().buscarPorRolYTipo(u.rolUsuario.name(), "FREE");
+        PlanSuscripcion plan = planSuscripcionService.buscarPorRolYTipo(u.rolUsuario.name(), "FREE");
         if (plan == null || !plan.activoPlanSuscripcion) {
             throw new SQLException("No hay plan Free activo para el rol " + u.rolUsuario.name());
         }

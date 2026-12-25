@@ -20,7 +20,6 @@ import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.PlanSuscripcionDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.ServicioPagosWompiDAO;
@@ -47,7 +46,7 @@ public class AdminService {
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
     private final ReporteDesempenoService reporteDesempenoService;
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
-    private final PlanSuscripcionDAO planDAO = new PlanSuscripcionDAO();
+    private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ServicioPagosWompiDAO pagoWompiDAO = new ServicioPagosWompiDAO();
     private final AdministradorDAO administradorDAO = new AdministradorDAO();
@@ -57,9 +56,11 @@ public class AdminService {
     private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
 
     public AdminService(ReporteDesempenoService reporteDesempenoService,
-                        ConfiguracionSistemaService configuracionSistemaService) {
+                        ConfiguracionSistemaService configuracionSistemaService,
+                        PlanSuscripcionService planSuscripcionService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
+        this.planSuscripcionService = planSuscripcionService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -136,7 +137,7 @@ public class AdminService {
         for (int i = 0; i < lista.size(); i++) {
             Suscripcion s = lista.get(i);
             Usuario u = usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion);
-            PlanSuscripcion plan = planDAO.buscarPorId(s.idPlanSuscripcion);
+            PlanSuscripcion plan = planSuscripcionService.buscarPorId(s.idPlanSuscripcion);
             sb.append("{\"id\":").append(s.getIdSuscripcion())
               .append(",\"estado\":\"").append(s.estadoSuscripcion != null ? s.estadoSuscripcion.name() : "").append("\"")
               .append(",\"idUsuario\":").append(s.idUsuarioConSuscripcion)
@@ -152,7 +153,7 @@ public class AdminService {
     }
 
     public String planesJson() {
-        List<PlanSuscripcion> lista = planDAO.listarTodos();
+        List<PlanSuscripcion> lista = planSuscripcionService.listarTodos();
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
         for (PlanSuscripcion p : lista) {
@@ -170,7 +171,7 @@ public class AdminService {
         if ("DOCENTE".equalsIgnoreCase(rolPlan)) {
             return "[]";
         }
-        List<PlanSuscripcion> lista = planDAO.listarActivosPorRol(rolPlan);
+        List<PlanSuscripcion> lista = planSuscripcionService.listarActivosPorRol(rolPlan);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             sb.append(toJsonPlan(lista.get(i)));
@@ -328,18 +329,18 @@ public class AdminService {
         if (p.rolAplicablePlanSuscripcion == Rol.DOCENTE) {
             return new Resultado(200, "{\"error\":\"Los planes de docentes se administran en Liquidaciones (planes de creadores Free/Pro)\"}");
         }
-        if (planDAO.buscarPorRolYTipo(p.rolAplicablePlanSuscripcion.name(), p.tipoPlanPlanSuscripcion.name()) != null) {
+        if (planSuscripcionService.buscarPorRolYTipo(p.rolAplicablePlanSuscripcion.name(), p.tipoPlanPlanSuscripcion.name()) != null) {
             return new Resultado(200, "{\"error\":\"Ya existe un plan de ese tipo para ese rol\"}");
         }
         p.beneficiosPlanSuscripcion = parseBeneficios(beneficios);
-        boolean ok = planDAO.crearPlanSuscripcion(p);
+        boolean ok = planSuscripcionService.crearPlanSuscripcion(p);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Plan creado\",\"id\":" + p.getIdPlanSuscripcion() + "}"
                 : "{\"error\":\"No se pudo crear\"}");
     }
 
     public Resultado actualizarPlan(int id, String nombre, String precio, String beneficios) {
-        PlanSuscripcion p = planDAO.buscarPorId(id);
+        PlanSuscripcion p = planSuscripcionService.buscarPorId(id);
         if (p == null) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado\"}");
         }
@@ -360,24 +361,24 @@ public class AdminService {
                 p.precioMensualPlanSuscripcion = precioVal;
             }
         }
-        boolean ok = planDAO.actualizarPlanSuscripcion(p);
+        boolean ok = planSuscripcionService.actualizarPlanSuscripcion(p);
         return new Resultado(200, ok ? "{\"mensaje\":\"Plan actualizado\"}" : "{\"error\":\"No se pudo actualizar\"}");
     }
 
     public Resultado activarPlan(int idPlanActivar) {
-        PlanSuscripcion planActivar = planDAO.buscarPorId(idPlanActivar);
+        PlanSuscripcion planActivar = planSuscripcionService.buscarPorId(idPlanActivar);
         if (planActivar == null) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado\"}");
         }
         if (planActivar.rolAplicablePlanSuscripcion == Rol.DOCENTE) {
             return new Resultado(200, "{\"error\":\"Los planes legacy de docentes no se pueden activar\"}");
         }
-        boolean ok = planDAO.activarPlanSuscripcion(idPlanActivar);
+        boolean ok = planSuscripcionService.activarPlanSuscripcion(idPlanActivar);
         return new Resultado(200, ok ? "{\"mensaje\":\"Plan activado\"}" : "{\"error\":\"No se pudo activar\"}");
     }
 
     public Resultado desactivarPlan(int id) {
-        PlanSuscripcion p = planDAO.buscarPorId(id);
+        PlanSuscripcion p = planSuscripcionService.buscarPorId(id);
         if (p == null) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado\"}");
         }
@@ -388,15 +389,15 @@ public class AdminService {
             return new Resultado(200, "{\"error\":\"El plan Free no se puede desactivar\"}");
         }
         String rolPlan = p.rolAplicablePlanSuscripcion != null ? p.rolAplicablePlanSuscripcion.name() : "";
-        if (p.activoPlanSuscripcion && planDAO.contarActivosPorRol(rolPlan) <= 1) {
+        if (p.activoPlanSuscripcion && planSuscripcionService.contarActivosPorRol(rolPlan) <= 1) {
             return new Resultado(200, "{\"error\":\"El rol debe tener al menos un plan activo\"}");
         }
-        boolean ok = planDAO.desactivarPlanSuscripcion(p.getIdPlanSuscripcion());
+        boolean ok = planSuscripcionService.desactivarPlanSuscripcion(p.getIdPlanSuscripcion());
         return new Resultado(200, ok ? "{\"mensaje\":\"Plan desactivado\"}" : "{\"error\":\"No se pudo desactivar\"}");
     }
 
     public Resultado eliminarPlan(int id) {
-        PlanSuscripcion p = planDAO.buscarPorId(id);
+        PlanSuscripcion p = planSuscripcionService.buscarPorId(id);
         if (p == null) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado\"}");
         }
@@ -407,14 +408,14 @@ public class AdminService {
             return new Resultado(200, "{\"error\":\"El plan Free no se puede eliminar\"}");
         }
         String rolPlan = p.rolAplicablePlanSuscripcion != null ? p.rolAplicablePlanSuscripcion.name() : "";
-        if (p.activoPlanSuscripcion && planDAO.contarActivosPorRol(rolPlan) <= 1) {
+        if (p.activoPlanSuscripcion && planSuscripcionService.contarActivosPorRol(rolPlan) <= 1) {
             return new Resultado(200, "{\"error\":\"El rol debe tener al menos un plan activo\"}");
         }
         if (suscripcionDAO.contarPorPlan(p.getIdPlanSuscripcion()) > 0) {
             return new Resultado(409,
                     "{\"error\":\"No se puede eliminar: el plan tiene suscripciones asociadas\"}");
         }
-        boolean ok = planDAO.eliminarPlanSuscripcion(p.getIdPlanSuscripcion());
+        boolean ok = planSuscripcionService.eliminarPlanSuscripcion(p.getIdPlanSuscripcion());
         return new Resultado(200, ok ? "{\"mensaje\":\"Plan eliminado\"}" : "{\"error\":\"No se pudo eliminar\"}");
     }
 

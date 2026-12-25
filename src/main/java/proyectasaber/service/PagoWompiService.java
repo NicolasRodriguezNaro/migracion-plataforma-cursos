@@ -13,7 +13,6 @@ import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.repository.jdbc.FacturaDAO;
 import proyectasaber.repository.jdbc.PagoDAO;
-import proyectasaber.repository.jdbc.PlanSuscripcionDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.util.LogUtil;
@@ -39,9 +38,13 @@ public class PagoWompiService {
     private final ServicioPagosWompi servicioWompi = new ServicioPagosWompi();
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PagoDAO pagoDAO = new PagoDAO();
-    private final PlanSuscripcionDAO planDAO = new PlanSuscripcionDAO();
+    private final PlanSuscripcionService planSuscripcionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final FacturaDAO facturaDAO = new FacturaDAO();
+
+    public PagoWompiService(PlanSuscripcionService planSuscripcionService) {
+        this.planSuscripcionService = planSuscripcionService;
+    }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
     public record Resultado(int status, String json) {
@@ -113,7 +116,7 @@ public class PagoWompiService {
         if (!esFacturaPropia(s, sesionId, admin)) {
             return new Resultado(403, "{\"error\":\"No autorizado\"}");
         }
-        PlanSuscripcion plan = s != null ? planDAO.buscarPorId(s.idPlanSuscripcion) : null;
+        PlanSuscripcion plan = s != null ? planSuscripcionService.buscarPorId(s.idPlanSuscripcion) : null;
         Usuario u = s != null ? usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion) : null;
         String json = "{\"idFactura\":" + f.getIdFactura()
             + ",\"numeroFactura\":\"" + escapeJson(f.numeroFactura) + "\""
@@ -139,7 +142,7 @@ public class PagoWompiService {
         if (!esFacturaPropia(s, sesionId, admin)) {
             return new ResultadoPdf(403, "{\"error\":\"No autorizado\"}", null, null);
         }
-        PlanSuscripcion plan = s != null ? planDAO.buscarPorId(s.idPlanSuscripcion) : null;
+        PlanSuscripcion plan = s != null ? planSuscripcionService.buscarPorId(s.idPlanSuscripcion) : null;
         Usuario u = s != null ? usuarioDAO.buscarPorId(s.idUsuarioConSuscripcion) : null;
 
         byte[] pdf = FacturaPdfGenerator.generarFactura(
@@ -181,7 +184,7 @@ public class PagoWompiService {
             return new Resultado(200, "{\"error\":\"El administrador no puede tener suscripciones\"}");
         }
 
-        PlanSuscripcion plan = planDAO.buscarPorId(planId);
+        PlanSuscripcion plan = planSuscripcionService.buscarPorId(planId);
         if (plan == null || !plan.activoPlanSuscripcion) {
             return new Resultado(200, "{\"error\":\"Plan no encontrado o inactivo\"}");
         }
@@ -327,7 +330,7 @@ public class PagoWompiService {
             int usuarioRef = Integer.parseInt(partes[1]);
             int planId = Integer.parseInt(partes[2]);
             if (usuarioRef != usuarioId) return false;
-            PlanSuscripcion plan = planDAO.buscarPorId(planId);
+            PlanSuscripcion plan = planSuscripcionService.buscarPorId(planId);
             if (plan == null || !plan.activoPlanSuscripcion) return false;
             long esperado = plan.precioMensualPlanSuscripcion
                     .multiply(BigDecimal.valueOf(100))
