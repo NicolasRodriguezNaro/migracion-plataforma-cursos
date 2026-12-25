@@ -59,6 +59,11 @@ public class SesionOralService {
     private final ServicioEvaluacionIA servicioIA = new ServicioEvaluacionIA();
     private final proyectasaber.repository.jdbc.AutorizacionDAO authDAO =
             new proyectasaber.repository.jdbc.AutorizacionDAO();
+    private final TicketOralStore ticketOralStore;
+
+    public SesionOralService(TicketOralStore ticketOralStore) {
+        this.ticketOralStore = ticketOralStore;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -203,7 +208,7 @@ public class SesionOralService {
         if (usuarioId == null) {
             return new Resultado(401, "{\"error\":\"Sesion no valida\"}");
         }
-        String ticket = TicketOralStore.crear(s.getIdSesionEvaluacionOral(), usuarioId, rol);
+        String ticket = ticketOralStore.crear(s.getIdSesionEvaluacionOral(), usuarioId, rol);
         if (ticket == null) {
             return new Resultado(503, "{\"error\":\"No se pudo crear el ticket de sesion\"}");
         }

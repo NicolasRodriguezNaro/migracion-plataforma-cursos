@@ -44,6 +44,11 @@ public class OralLiveHandler extends TextWebSocketHandler {
     private final ConfiguracionSistemaDAO configuracionSistemaDAO = new ConfiguracionSistemaDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
+    private final TicketOralStore ticketOralStore;
+
+    public OralLiveHandler(TicketOralStore ticketOralStore) {
+        this.ticketOralStore = ticketOralStore;
+    }
 
     /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
     private final ConcurrentHashMap<String, SesionOralActiva> activas = new ConcurrentHashMap<>();
@@ -53,7 +58,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
         SesionOralActiva activa = null;
         try {
             String ticket = parametro(session.getUri(), "ticket");
-            TicketOralStore.Ticket t = TicketOralStore.consumir(ticket);
+            TicketOralStore.Ticket t = ticketOralStore.consumir(ticket);
             if (t == null) {
                 rechazar(session, "Ticket de sesion invalido o expirado");
                 return;

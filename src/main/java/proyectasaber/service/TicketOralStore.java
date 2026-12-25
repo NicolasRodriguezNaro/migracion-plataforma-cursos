@@ -1,48 +1,88 @@
 package proyectasaber.service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import proyectasaber.domain.TicketOral;
+import proyectasaber.domain.TokenUtil;
+import proyectasaber.repository.jpa.TicketOralRepository;
+import proyectasaber.util.LogUtil;
+
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Date;
-import proyectasaber.domain.TokenUtil;
-import proyectasaber.repository.jdbc.TicketOralDAO;
+import java.util.Optional;
+import java.util.logging.Logger;
 
 /**
  * Tickets de un solo uso para autenticar el WebSocket de la evaluacion oral.
  *
  * JAVA-002: se persisten en MySQL (solo el hash) para que varias instancias
  * del servidor compartan el ticket. Expiran a los 60 segundos y son de un
- * solo uso.
+ * solo uso. La persistencia usa Spring Data JPA.
  */
-public final class TicketOralStore {
+@Service
+public class TicketOralStore {
 
+    private static final Logger LOG = Logger.getLogger(TicketOralStore.class.getName());
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long TTL_MS = 60_000L;
-    private static final TicketOralDAO DAO = new TicketOralDAO();
 
-    private TicketOralStore() {
+    private final TicketOralRepository repository;
+
+    public TicketOralStore(TicketOralRepository repository) {
+        this.repository = repository;
     }
 
-    public static String crear(int idSesion, int idUsuario, String rol) {
-        DAO.limpiarExpirados();
+    public String crear(int idSesion, int idUsuario, String rol) {
+        limpiarExpirados();
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         Date expira = new Date(System.currentTimeMillis() + TTL_MS);
-        if (!DAO.crear(TokenUtil.hashToken(token), idSesion, idUsuario, rol, expira)) {
+        try {
+            TicketOral t = new TicketOral();
+            t.hashTicket = TokenUtil.hashToken(token);
+            t.idSesionEvaluacionOral = idSesion;
+            t.idUsuario = idUsuario;
+            t.rolTicket = rol;
+            t.fechaExpiracionTicket = expira;
+            t.usoTicket = false;
+            repository.saveAndFlush(t);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "TicketOralStore.crear", e);
             return null;
         }
         return token;
     }
 
-    public static Ticket consumir(String token) {
+    /**
+     * Consume el ticket de forma atomica: SELECT ... FOR UPDATE + UPDATE.
+     * Devuelve null si no existe, ya se uso o expiro.
+     */
+    @Transactional
+    public Ticket consumir(String token) {
         if (token == null || token.trim().isEmpty()) return null;
-        TicketOralDAO.Datos datos = DAO.consumir(TokenUtil.hashToken(token.trim()));
-        if (datos == null) return null;
-        return new Ticket(datos.idSesion, datos.idUsuario, datos.rol, 0L);
+        String hash = TokenUtil.hashToken(token.trim());
+        Optional<TicketOral> opt = repository.buscarPorHashParaActualizar(hash);
+        if (opt.isEmpty()) return null;
+        TicketOral t = opt.get();
+        if (t.usoTicket || t.fechaExpiracionTicket == null
+                || t.fechaExpiracionTicket.before(new Date())) {
+            return null;
+        }
+        t.usoTicket = true;
+        t.fechaUsoTicket = new Date();
+        repository.save(t);
+        return new Ticket(t.idSesionEvaluacionOral, t.idUsuario, t.rolTicket, 0L);
     }
 
-    public static void limpiarExpirados() {
-        DAO.limpiarExpirados();
+    public void limpiarExpirados() {
+        try {
+            repository.limpiarExpirados();
+        } catch (Exception e) {
+            System.err.println("[TicketOral] No se pudieron limpiar tickets: "
+                    + e.getMessage());
+        }
     }
 
     public static final class Ticket {
