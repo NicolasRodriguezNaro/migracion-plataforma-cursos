@@ -11,9 +11,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoPago;
 import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
-import proyectasaber.repository.jdbc.FacturaDAO;
-import proyectasaber.repository.jdbc.PagoDAO;
-import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.util.LogUtil;
 
 import java.math.BigDecimal;
@@ -35,19 +32,25 @@ public class PagoWompiService {
     private static final Logger LOG = Logger.getLogger(PagoWompiService.class.getName());
 
     private final ServicioPagosWompi servicioWompi = new ServicioPagosWompi();
-    private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
-    private final PagoDAO pagoDAO = new PagoDAO();
+    private final SuscripcionJpaService suscripcionJpaService;
+    private final PagoJpaService pagoJpaService;
     private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
     private final UsuarioJpaService usuarioJpaService;
-    private final FacturaDAO facturaDAO = new FacturaDAO();
+    private final FacturaJpaService facturaJpaService;
 
     public PagoWompiService(PlanSuscripcionService planSuscripcionService,
                             ConfiguracionPagosWompiService configuracionPagosWompiService,
-                            UsuarioJpaService usuarioJpaService) {
+                            UsuarioJpaService usuarioJpaService,
+                            SuscripcionJpaService suscripcionJpaService,
+                            PagoJpaService pagoJpaService,
+                            FacturaJpaService facturaJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.configuracionPagosWompiService = configuracionPagosWompiService;
         this.usuarioJpaService = usuarioJpaService;
+        this.suscripcionJpaService = suscripcionJpaService;
+        this.pagoJpaService = pagoJpaService;
+        this.facturaJpaService = facturaJpaService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -111,12 +114,12 @@ public class PagoWompiService {
     }
 
     public Resultado facturaJson(int idPago, Integer sesionId, boolean admin) {
-        Factura f = facturaDAO.buscarPorPago(idPago);
+        Factura f = facturaJpaService.buscarPorPago(idPago);
         if (f == null) {
             return new Resultado(200, "{\"error\":\"Factura no encontrada\"}");
         }
-        Pago p = pagoDAO.buscarPorId(f.idPago);
-        Suscripcion s = p != null ? suscripcionDAO.buscarPorId(p.idSuscripcion) : null;
+        Pago p = pagoJpaService.buscarPorId(f.idPago);
+        Suscripcion s = p != null ? suscripcionJpaService.buscarPorId(p.idSuscripcion) : null;
         if (!esFacturaPropia(s, sesionId, admin)) {
             return new Resultado(403, "{\"error\":\"No autorizado\"}");
         }
@@ -137,12 +140,12 @@ public class PagoWompiService {
     }
 
     public ResultadoPdf facturaPdf(int idPago, Integer sesionId, boolean admin) {
-        Factura f = facturaDAO.buscarPorPago(idPago);
+        Factura f = facturaJpaService.buscarPorPago(idPago);
         if (f == null) {
             return new ResultadoPdf(200, "{\"error\":\"Factura no encontrada\"}", null, null);
         }
-        Pago p = pagoDAO.buscarPorId(f.idPago);
-        Suscripcion s = p != null ? suscripcionDAO.buscarPorId(p.idSuscripcion) : null;
+        Pago p = pagoJpaService.buscarPorId(f.idPago);
+        Suscripcion s = p != null ? suscripcionJpaService.buscarPorId(p.idSuscripcion) : null;
         if (!esFacturaPropia(s, sesionId, admin)) {
             return new ResultadoPdf(403, "{\"error\":\"No autorizado\"}", null, null);
         }
@@ -200,9 +203,9 @@ public class PagoWompiService {
         }
 
         // Guarda anti-duplicado: si ya tiene una suscripcion activa de este plan, no crear otra.
-        Suscripcion activa = suscripcionDAO.buscarActivaPorUsuarioYPlan(usuarioId, planId);
+        Suscripcion activa = suscripcionJpaService.buscarActivaPorUsuarioYPlan(usuarioId, planId);
         if (activa != null) {
-            List<Pago> pagosPrevios = pagoDAO.buscarPorSuscripcion(activa.getIdSuscripcion());
+            List<Pago> pagosPrevios = pagoJpaService.buscarPorSuscripcion(activa.getIdSuscripcion());
             Pago ultimo = null;
             for (Pago pg : pagosPrevios) {
                 if (ultimo == null || pg.getIdPago() > ultimo.getIdPago()) ultimo = pg;
@@ -213,20 +216,20 @@ public class PagoWompiService {
                 ultimo.metodoPago = "WOMPI";
                 ultimo.idSuscripcion = activa.getIdSuscripcion();
             }
-            Factura fActiva = ultimo.getIdPago() > 0 ? facturaDAO.buscarPorPago(ultimo.getIdPago()) : null;
+            Factura fActiva = ultimo.getIdPago() > 0 ? facturaJpaService.buscarPorPago(ultimo.getIdPago()) : null;
             return new Resultado(200, respuestaPago("Ya tienes este plan activo", ultimo, fActiva, plan));
         }
 
         // Idempotencia: si ya se registro un pago con esa transaccion, devolverlo.
-        Pago existente = pagoDAO.buscarPorReferenciaWompi(transaccionId);
+        Pago existente = pagoJpaService.buscarPorReferenciaWompi(transaccionId);
         if (existente != null) {
-            Suscripcion sExistente = suscripcionDAO.buscarPorId(existente.idSuscripcion);
+            Suscripcion sExistente = suscripcionJpaService.buscarPorId(existente.idSuscripcion);
             if (sExistente == null
                     || sExistente.idUsuarioConSuscripcion != usuarioId
                     || sExistente.idPlanSuscripcion != planId) {
                 return new Resultado(403, "{\"error\":\"No autorizado\"}");
             }
-            Factura f = facturaDAO.buscarPorPago(existente.getIdPago());
+            Factura f = facturaJpaService.buscarPorPago(existente.getIdPago());
             return new Resultado(200, respuestaPago("Pago ya registrado", existente, f, plan));
         }
 
@@ -277,15 +280,15 @@ public class PagoWompiService {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                suscripcionDAO.vencerExpiradas(conn, usuarioId, planId);
-                if (!suscripcionDAO.crearSuscripcion(conn, s)) throw new SQLException("No se pudo crear la suscripcion");
+                suscripcionJpaService.vencerExpiradas(conn, usuarioId, planId);
+                if (!suscripcionJpaService.crearSuscripcion(conn, s)) throw new SQLException("No se pudo crear la suscripcion");
                 p.idSuscripcion = s.getIdSuscripcion();
-                if (!pagoDAO.crearPago(conn, p)) throw new SQLException("No se pudo registrar el pago");
+                if (!pagoJpaService.crearPago(conn, p)) throw new SQLException("No se pudo registrar el pago");
                 f.numeroFactura = "FAC-" + p.getIdPago() + "-" + System.currentTimeMillis();
                 f.urlFacturaExternaFactura = baseUrl
                         + "/api/pagos?accion=facturaPdf&idPago=" + p.getIdPago();
                 f.idPago = p.getIdPago();
-                if (!facturaDAO.crearFactura(conn, f)) throw new SQLException("No se pudo emitir la factura");
+                if (!facturaJpaService.crearFactura(conn, f)) throw new SQLException("No se pudo emitir la factura");
                 conn.commit();
             } catch (SQLIntegrityConstraintViolationException ex) {
                 conn.rollback();
@@ -294,9 +297,9 @@ public class PagoWompiService {
                     return new Resultado(500, "{\"error\":\"No se pudo registrar la suscripcion y el pago\"}");
                 }
                 // Otra peticion gano la carrera: devolver la suscripcion activa.
-                Suscripcion activaDup = suscripcionDAO.buscarActivaPorUsuarioYPlan(usuarioId, planId);
+                Suscripcion activaDup = suscripcionJpaService.buscarActivaPorUsuarioYPlan(usuarioId, planId);
                 if (activaDup != null) {
-                    List<Pago> pagosDup = pagoDAO.buscarPorSuscripcion(activaDup.getIdSuscripcion());
+                    List<Pago> pagosDup = pagoJpaService.buscarPorSuscripcion(activaDup.getIdSuscripcion());
                     Pago ultimoDup = null;
                     for (Pago pg : pagosDup) {
                         if (ultimoDup == null || pg.getIdPago() > ultimoDup.getIdPago()) ultimoDup = pg;
@@ -307,7 +310,7 @@ public class PagoWompiService {
                         ultimoDup.metodoPago = "WOMPI";
                         ultimoDup.idSuscripcion = activaDup.getIdSuscripcion();
                     }
-                    Factura fDup = ultimoDup.getIdPago() > 0 ? facturaDAO.buscarPorPago(ultimoDup.getIdPago()) : null;
+                    Factura fDup = ultimoDup.getIdPago() > 0 ? facturaJpaService.buscarPorPago(ultimoDup.getIdPago()) : null;
                     return new Resultado(409, respuestaPago("Ya tienes este plan activo", ultimoDup, fDup, plan));
                 }
                 return new Resultado(409, "{\"error\":\"Ya existe una suscripcion activa para este plan\"}");

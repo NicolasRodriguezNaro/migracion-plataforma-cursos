@@ -16,7 +16,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
 import org.springframework.stereotype.Service;
-import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.util.LogUtil;
 
 import java.sql.Connection;
@@ -46,6 +45,7 @@ public class UsuarioService {
     private final LimiteAccionService limiteAccionService;
     private final RolJpaService rolJpaService;
     private final PerfilesJpaService perfilesJpaService;
+    private final SuscripcionJpaService suscripcionJpaService;
     private final PlanSuscripcionService planSuscripcionService;
 
     public UsuarioService(PlanSuscripcionService planSuscripcionService,
@@ -54,7 +54,8 @@ public class UsuarioService {
                           LimiteAccionService limiteAccionService,
                           RolJpaService rolJpaService,
                           UsuarioJpaService usuarioJpaService,
-                          PerfilesJpaService perfilesJpaService) {
+                          PerfilesJpaService perfilesJpaService,
+                          SuscripcionJpaService suscripcionJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.sesionService = sesionService;
         this.intentoLoginService = intentoLoginService;
@@ -62,6 +63,7 @@ public class UsuarioService {
         this.rolJpaService = rolJpaService;
         this.usuarioJpaService = usuarioJpaService;
         this.perfilesJpaService = perfilesJpaService;
+        this.suscripcionJpaService = suscripcionJpaService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -499,7 +501,7 @@ public class UsuarioService {
         s.estadoSuscripcion = EstadoSuscripcion.ACTIVA;
         s.idUsuarioConSuscripcion = u.getIdUsuario();
         s.idPlanSuscripcion = plan.getIdPlanSuscripcion();
-        return new SuscripcionDAO().crearSuscripcion(conn, s);
+        return suscripcionJpaService.crearSuscripcion(conn, s);
     }
 
     // ---------- Actualizacion de cuenta ----------
@@ -577,11 +579,10 @@ public class UsuarioService {
         // deshabilita (activo_usuario = 0) y se cancelan sus suscripciones activas.
         boolean deshabilitado = usuarioJpaService.desactivarUsuario(id);
         if (deshabilitado) {
-            SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
-            List<Suscripcion> subs = suscripcionDAO.buscarPorUsuarioConSuscripcion(id);
+            List<Suscripcion> subs = suscripcionJpaService.buscarPorUsuarioConSuscripcion(id);
             for (Suscripcion s : subs) {
                 if (s.estadoSuscripcion == EstadoSuscripcion.ACTIVA) {
-                    suscripcionDAO.cancelarSuscripcion(s.getIdSuscripcion(), "Cuenta deshabilitada");
+                    suscripcionJpaService.cancelarSuscripcion(s.getIdSuscripcion(), "Cuenta deshabilitada");
                 }
             }
         }

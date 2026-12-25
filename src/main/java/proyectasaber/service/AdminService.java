@@ -16,7 +16,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
-import proyectasaber.repository.jdbc.SuscripcionDAO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -37,7 +36,7 @@ public class AdminService {
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
-    private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
+    private final SuscripcionJpaService suscripcionJpaService;
     private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
@@ -55,7 +54,8 @@ public class AdminService {
                         RecursoMultimediaJpaService recursoJpaService,
                         UsuarioJpaService usuarioJpaService,
                         PerfilesJpaService perfilesJpaService,
-                        ResumenGlobalJpaService resumenGlobalService) {
+                        ResumenGlobalJpaService resumenGlobalService,
+                        SuscripcionJpaService suscripcionJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
@@ -66,6 +66,7 @@ public class AdminService {
         this.usuarioJpaService = usuarioJpaService;
         this.perfilesJpaService = perfilesJpaService;
         this.resumenGlobalService = resumenGlobalService;
+        this.suscripcionJpaService = suscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -136,8 +137,8 @@ public class AdminService {
 
     public String suscripcionesJson(Integer usuarioId) {
         List<Suscripcion> lista = usuarioId != null
-                ? suscripcionDAO.buscarPorUsuarioConSuscripcion(usuarioId)
-                : suscripcionDAO.listarTodas();
+                ? suscripcionJpaService.buscarPorUsuarioConSuscripcion(usuarioId)
+                : suscripcionJpaService.listarTodas();
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Suscripcion s = lista.get(i);
@@ -309,7 +310,7 @@ public class AdminService {
     // ---------- Suscripciones ----------
 
     public Resultado cancelarSuscripcion(int id) {
-        boolean ok = suscripcionDAO.cancelarSuscripcion(id, "Cancelada por administrador");
+        boolean ok = suscripcionJpaService.cancelarSuscripcion(id, "Cancelada por administrador");
         return new Resultado(200, ok ? "{\"mensaje\":\"Suscripcion cancelada\"}" : "{\"error\":\"No se pudo cancelar\"}");
     }
 
@@ -416,7 +417,7 @@ public class AdminService {
         if (p.activoPlanSuscripcion && planSuscripcionService.contarActivosPorRol(rolPlan) <= 1) {
             return new Resultado(200, "{\"error\":\"El rol debe tener al menos un plan activo\"}");
         }
-        if (suscripcionDAO.contarPorPlan(p.getIdPlanSuscripcion()) > 0) {
+        if (suscripcionJpaService.contarPorPlan(p.getIdPlanSuscripcion()) > 0) {
             return new Resultado(409,
                     "{\"error\":\"No se puede eliminar: el plan tiene suscripciones asociadas\"}");
         }

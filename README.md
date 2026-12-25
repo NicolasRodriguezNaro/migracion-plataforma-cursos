@@ -202,8 +202,14 @@ los recursos sean validos.
     `SesionEvaluacionOralRepository` y `MensajeConversacionJpaService` +
     `MensajeConversacionRepository`; las variantes con `Connection` conservan
     los bloqueos `FOR UPDATE` y la consolidacion transaccional del flujo oral.
-- Pendientes (siguen con los DAOs JDBC): finanzas/pagos/facturas/suscripciones
-  y `AutorizacionDAO` auxiliar.
+  - Suscripciones, pagos y facturas (`suscripcion`, `pago`, `factura`):
+    `SuscripcionJpaService` + `SuscripcionRepository`, `PagoJpaService` +
+    `PagoRepository` y `FacturaJpaService` + `FacturaRepository`; las variantes
+    con `Connection` conservan la transaccion unica de confirmacion Wompi
+    (suscripcion + pago + factura idempotente) y el alta de suscripcion en el
+    registro de usuarios.
+- Pendientes (siguen con los DAOs JDBC): `FinanzasDAO` y `AutorizacionDAO`
+  auxiliar.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

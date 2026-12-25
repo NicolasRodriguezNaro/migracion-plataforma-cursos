@@ -9,8 +9,6 @@ import proyectasaber.domain.enums.EstadoPago;
 import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
-import proyectasaber.repository.jdbc.PagoDAO;
-import proyectasaber.repository.jdbc.SuscripcionDAO;
 
 import java.util.List;
 
@@ -22,15 +20,19 @@ import java.util.List;
 @Service
 public class SuscripcionService {
 
-    private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
-    private final PagoDAO pagoDAO = new PagoDAO();
+    private final SuscripcionJpaService suscripcionJpaService;
+    private final PagoJpaService pagoJpaService;
     private final PlanSuscripcionService planSuscripcionService;
     private final UsuarioJpaService usuarioJpaService;
 
     public SuscripcionService(PlanSuscripcionService planSuscripcionService,
-                              UsuarioJpaService usuarioJpaService) {
+                              UsuarioJpaService usuarioJpaService,
+                              SuscripcionJpaService suscripcionJpaService,
+                              PagoJpaService pagoJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.usuarioJpaService = usuarioJpaService;
+        this.suscripcionJpaService = suscripcionJpaService;
+        this.pagoJpaService = pagoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -40,7 +42,7 @@ public class SuscripcionService {
     // ---------- Consultas ----------
 
     public Suscripcion buscarPorId(int id) {
-        return suscripcionDAO.buscarPorId(id);
+        return suscripcionJpaService.buscarPorId(id);
     }
 
     public String toJson(Suscripcion s) {
@@ -63,7 +65,7 @@ public class SuscripcionService {
     }
 
     public String pagosJson(int suscripcionId) {
-        List<Pago> pagos = pagoDAO.buscarPorSuscripcion(suscripcionId);
+        List<Pago> pagos = pagoJpaService.buscarPorSuscripcion(suscripcionId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < pagos.size(); i++) {
             Pago p = pagos.get(i);
@@ -79,7 +81,7 @@ public class SuscripcionService {
     }
 
     public String suscripcionesUsuarioJson(int usuarioId) {
-        List<Suscripcion> lista = suscripcionDAO.buscarPorUsuarioConSuscripcion(usuarioId);
+        List<Suscripcion> lista = suscripcionJpaService.buscarPorUsuarioConSuscripcion(usuarioId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             sb.append(toJsonConPlan(lista.get(i)));
@@ -123,7 +125,7 @@ public class SuscripcionService {
         s.estadoSuscripcion = EstadoSuscripcion.PENDIENTE;
         s.idUsuarioConSuscripcion = sesionId;
         s.idPlanSuscripcion = planId;
-        if (!suscripcionDAO.crearSuscripcion(s)) {
+        if (!suscripcionJpaService.crearSuscripcion(s)) {
             return new Resultado(200, "{\"error\":\"No se pudo crear la suscripcion\"}");
         }
 
@@ -133,7 +135,7 @@ public class SuscripcionService {
         p.fechaPago = new java.util.Date();
         p.estadoPago = EstadoPago.PENDIENTE;
         p.idSuscripcion = s.getIdSuscripcion();
-        boolean pagoOk = pagoDAO.crearPago(p);
+        boolean pagoOk = pagoJpaService.crearPago(p);
 
         if (pagoOk) {
             return new Resultado(200, "{\"mensaje\":\"Suscripcion creada y pago registrado\""
@@ -165,8 +167,8 @@ public class SuscripcionService {
             return new Resultado(200, "{\"error\":\"El plan no aplica a tu rol\"}");
         }
         // Idempotente: si ya tiene este plan activo, se devuelve la misma suscripcion.
-        suscripcionDAO.vencerExpiradas(sesionId, planId);
-        Suscripcion activa = suscripcionDAO.buscarActivaPorUsuarioYPlan(sesionId, planId);
+        suscripcionJpaService.vencerExpiradas(sesionId, planId);
+        Suscripcion activa = suscripcionJpaService.buscarActivaPorUsuarioYPlan(sesionId, planId);
         if (activa != null) {
             return new Resultado(200, "{\"mensaje\":\"Suscripcion free ya activa\",\"id\":" + activa.getIdSuscripcion() + "}");
         }
@@ -176,9 +178,9 @@ public class SuscripcionService {
         s.estadoSuscripcion = EstadoSuscripcion.ACTIVA;
         s.idUsuarioConSuscripcion = sesionId;
         s.idPlanSuscripcion = planId;
-        boolean ok = suscripcionDAO.crearSuscripcionGratuitaSuscripcion(s);
+        boolean ok = suscripcionJpaService.crearSuscripcionGratuitaSuscripcion(s);
         if (!ok) {
-            Suscripcion concurrente = suscripcionDAO.buscarActivaPorUsuarioYPlan(sesionId, planId);
+            Suscripcion concurrente = suscripcionJpaService.buscarActivaPorUsuarioYPlan(sesionId, planId);
             if (concurrente != null) {
                 return new Resultado(409, "{\"mensaje\":\"Suscripcion free ya activa\",\"id\":"
                         + concurrente.getIdSuscripcion() + "}");
@@ -190,12 +192,12 @@ public class SuscripcionService {
     }
 
     public Resultado cancelar(int id) {
-        boolean ok = suscripcionDAO.cancelarSuscripcion(id, "Cancelada por usuario");
+        boolean ok = suscripcionJpaService.cancelarSuscripcion(id, "Cancelada por usuario");
         return new Resultado(200, ok ? "{\"mensaje\":\"Cancelada\"}" : "{\"error\":\"No se pudo cancelar\"}");
     }
 
     public Resultado renovar(int id) {
-        boolean ok = suscripcionDAO.renovarSuscripcion(id, 0);
+        boolean ok = suscripcionJpaService.renovarSuscripcion(id, 0);
         return new Resultado(200, ok ? "{\"mensaje\":\"Renovada\"}" : "{\"error\":\"No se pudo renovar\"}");
     }
 
