@@ -1,7 +1,7 @@
 # ProyectaSaber - backend Spring Boot
 
 Migracion incremental de la aplicacion `Web-Cursos` (Java EE + servlets) a
-Spring Boot 3.5.16 con Java 17. El proyecto original queda intacto como
+Spring Boot 4.2.1 con Java 17. El proyecto original queda intacto como
 referencia; este proyecto usa la misma base de datos (`bd_micurso`) y el mismo
 frontend (copiado a `src/main/resources/static`).
 
@@ -12,8 +12,8 @@ src/main/java/proyectasaber/
 ├─ MiCursosApplication.java
 ├─ controller/        Controladores REST (@RestController). Mismas rutas /api/... que los servlets
 ├─ service/           Logica de negocio (@Service)
-├─ repository/jdbc/   Acceso a datos con JDBC/SQL (los DAOs originales)
-├─ domain/            Modelo de dominio (POJOs y enums)
+├─ repository/jdbc/   Verificacion de esquema/triggers (EsquemaUtil, EsquemaVerificador)
+├─ domain/            Modelo de dominio (entidades JPA, POJOs y enums)
 ├─ config/            Configuracion: .env, DataSource HikariCP, WebSocket, scheduling, errores, arranque
 ├─ security/          AuthFilter, HttpsFilter, SesionCookie, Autorizacion, CSP
 ├─ websocket/         OralLiveHandler (/api/sesion-oral/live)
@@ -224,6 +224,19 @@ los recursos sean validos.
     suscripciones, liquidaciones y webhooks, y los bloqueos `FOR UPDATE`.
 - Todos los DAOs fueron migrados a Spring Data JPA; en `repository/jdbc` solo
   quedan `EsquemaUtil` y `EsquemaVerificador` (verificacion de esquema/triggers).
+- Actualizacion a Spring Boot 4.2.1 (rama `feat/spring-boot-4`):
+  - `spring-boot-starter-web` -> `spring-boot-starter-webmvc`; se retiro
+    `spring-boot-starter-test` (no hay pruebas JUnit en el proyecto).
+  - `ErrorPage`/`ErrorPageRegistrar` movidos a
+    `org.springframework.boot.web.error`.
+  - `server.error.whitelabel.enabled` -> `spring.web.error.whitelabel.enabled`.
+  - Dependencias gestionadas: Spring Framework 7.1.1, Hibernate ORM 7.4.18,
+    Spring Data JPA 4.2.1 y Tomcat embebido de Spring Boot 4.2.1; se mantienen
+    Java 17 y las versiones externas (MySQL Connector 8.4.0, OpenPDF 1.3.30,
+    ZXing 3.5.2).
+  - Validado con 70/70 endpoints, smoke 77/77, pruebas de escritura y
+    restauracion de BD. `@Temporal` de JPA 3.2 genera avisos de deprecacion
+    de Hibernate 7 (no bloqueantes; pendiente migrar fechas a `java.time`).
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

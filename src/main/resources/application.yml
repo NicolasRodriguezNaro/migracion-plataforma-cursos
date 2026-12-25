@@ -2,13 +2,18 @@ server:
   port: 8080
   servlet:
     context-path: /MiCurosSof
-  error:
-    whitelabel:
-      enabled: false
 
 spring:
   application:
     name: ProyectaSaber
+  web:
+    error:
+      whitelabel:
+        enabled: false
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
   jpa:
     # El esquema ya existe y lo verifica EsquemaVerificador: JPA no lo modifica.
     hibernate:
@@ -24,11 +29,6 @@ spring:
       max-file-size: 100MB
       max-request-size: 110MB
       file-size-threshold: 1MB
-  web:
-    resources:
-      cache:
-        cachecontrol:
-          no-cache: true
 
 logging:
   level:
