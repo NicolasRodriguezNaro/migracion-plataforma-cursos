@@ -48,8 +48,7 @@ public class SesionOralService {
     private final ModuloService moduloService;
     private final CursoVersionService versionService;
     private final ServicioEvaluacionIA servicioIA;
-    private final proyectasaber.repository.jdbc.AutorizacionDAO authDAO =
-            new proyectasaber.repository.jdbc.AutorizacionDAO();
+    private final AutorizacionJpaService autorizacionJpaService;
     private final TicketOralStore ticketOralStore;
 
     public SesionOralService(TicketOralStore ticketOralStore,
@@ -64,7 +63,8 @@ public class SesionOralService {
                              InscripcionJpaService inscripcionJpaService,
                              ResultadoEvaluacionJpaService resultadoJpaService,
                              SesionEvaluacionOralJpaService sesionJpaService,
-                             MensajeConversacionJpaService mensajeJpaService) {
+                             MensajeConversacionJpaService mensajeJpaService,
+                             AutorizacionJpaService autorizacionJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
@@ -78,6 +78,7 @@ public class SesionOralService {
         this.resultadoJpaService = resultadoJpaService;
         this.sesionJpaService = sesionJpaService;
         this.mensajeJpaService = mensajeJpaService;
+        this.autorizacionJpaService = autorizacionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -96,11 +97,11 @@ public class SesionOralService {
     }
 
     public Integer versionDeEvaluacion(int evaluacionId) {
-        return authDAO.versionDeEvaluacion(evaluacionId);
+        return autorizacionJpaService.versionDeEvaluacion(evaluacionId);
     }
 
     public Integer versionDeInscripcion(int inscripcionId) {
-        return authDAO.versionDeInscripcion(inscripcionId);
+        return autorizacionJpaService.versionDeInscripcion(inscripcionId);
     }
 
     public String sesionJson(SesionEvaluacionOral s) {

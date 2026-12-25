@@ -9,7 +9,6 @@ import proyectasaber.domain.Docente;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoOralPendiente;
-import proyectasaber.repository.jdbc.AutorizacionDAO;
 
 import java.sql.Connection;
 import java.util.List;
@@ -27,20 +26,22 @@ public class DocenteService {
     private final ReporteDesempenoService reporteDesempenoService;
     private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final UsuarioJpaService usuarioJpaService;
-    private final AutorizacionDAO authDAO = new AutorizacionDAO();
+    private final AutorizacionJpaService autorizacionJpaService;
 
     public DocenteService(ReporteDesempenoService reporteDesempenoService,
                           CursoJpaService cursoJpaService,
                           CursoVersionService versionService,
                           ResultadoEvaluacionJpaService resultadoJpaService,
                           UsuarioJpaService usuarioJpaService,
-                          PerfilesJpaService perfilesJpaService) {
+                          PerfilesJpaService perfilesJpaService,
+                          AutorizacionJpaService autorizacionJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.resultadoJpaService = resultadoJpaService;
         this.usuarioJpaService = usuarioJpaService;
         this.perfilesJpaService = perfilesJpaService;
+        this.autorizacionJpaService = autorizacionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -92,7 +93,7 @@ public class DocenteService {
     }
 
     public Integer docenteDeReporte(int idReporte) {
-        return authDAO.docenteDeReporte(idReporte);
+        return autorizacionJpaService.docenteDeReporte(idReporte);
     }
 
     public String resumenReporteJson(int id) {

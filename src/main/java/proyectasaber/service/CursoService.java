@@ -13,7 +13,6 @@ import proyectasaber.domain.RecursoMultimedia;
 import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.TipoRecurso;
-import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.service.RecursoMultimediaJpaService.ResultadoGuardado;
 import proyectasaber.util.LogUtil;
 
@@ -48,7 +47,7 @@ public class CursoService {
     private final ModuloService moduloService;
     private final TemaService temaService;
     private final RecursoMultimediaJpaService recursoJpaService;
-    private final AutorizacionDAO authDAO = new AutorizacionDAO();
+    private final AutorizacionJpaService autorizacionJpaService;
     private final RolJpaService rolJpaService;
     private final PerfilesJpaService perfilesJpaService;
     private final AlmacenamientoService almacenamiento;
@@ -60,7 +59,8 @@ public class CursoService {
                         CursoVersionService versionService,
                         RecursoMultimediaJpaService recursoJpaService,
                         RolJpaService rolJpaService,
-                        PerfilesJpaService perfilesJpaService) {
+                        PerfilesJpaService perfilesJpaService,
+                        AutorizacionJpaService autorizacionJpaService) {
         this.almacenamiento = almacenamiento;
         this.moduloService = moduloService;
         this.temaService = temaService;
@@ -69,6 +69,7 @@ public class CursoService {
         this.recursoJpaService = recursoJpaService;
         this.rolJpaService = rolJpaService;
         this.perfilesJpaService = perfilesJpaService;
+        this.autorizacionJpaService = autorizacionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -102,19 +103,19 @@ public class CursoService {
     }
 
     public Integer versionDeModulo(int idModulo) {
-        return authDAO.versionDeModulo(idModulo);
+        return autorizacionJpaService.versionDeModulo(idModulo);
     }
 
     public Integer versionDeTema(int idTema) {
-        return authDAO.versionDeTema(idTema);
+        return autorizacionJpaService.versionDeTema(idTema);
     }
 
     public Integer versionDeRecurso(int idRecurso) {
-        return authDAO.versionDeRecurso(idRecurso);
+        return autorizacionJpaService.versionDeRecurso(idRecurso);
     }
 
     public boolean existeUsuarioDocente(int idUsuario) {
-        return authDAO.existeUsuarioDocente(idUsuario);
+        return autorizacionJpaService.existeUsuarioDocente(idUsuario);
     }
 
     public int parseIntSafe(String valor) {
@@ -445,7 +446,7 @@ public class CursoService {
 
         // La consulta de cuota y la insercion se ejecutan en una transaccion
         // que bloquea la fila del docente.
-        Integer docenteRec = authDAO.docenteDeTema(temaId);
+        Integer docenteRec = autorizacionJpaService.docenteDeTema(temaId);
         if (docenteRec == null) {
             almacenamiento.borrarArchivoSilencioso(archivoNuevo);
             return new Resultado(500,
@@ -478,7 +479,7 @@ public class CursoService {
      */
     public Resultado guardarTemaCompleto(int idTema, String titulo, String contenido, int orden,
             int numArchivos, String eliminarIds, List<MultipartFile> archivos) {
-        Integer docenteTema = authDAO.docenteDeTema(idTema);
+        Integer docenteTema = autorizacionJpaService.docenteDeTema(idTema);
         if (docenteTema == null) {
             return new Resultado(500,
                     "{\"error\":\"No se pudo verificar el docente del tema. Intenta de nuevo.\"}");

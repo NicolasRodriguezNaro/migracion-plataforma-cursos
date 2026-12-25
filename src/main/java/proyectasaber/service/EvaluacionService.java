@@ -16,7 +16,6 @@ import proyectasaber.domain.SesionEvaluacionOral;
 import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
-import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 
 import java.util.ArrayList;
@@ -42,7 +41,7 @@ public class EvaluacionService {
     private final TemaService temaService;
     private final SesionEvaluacionOralJpaService sesionJpaService;
     private final MensajeConversacionJpaService mensajeJpaService;
-    private final AutorizacionDAO authDAO = new AutorizacionDAO();
+    private final AutorizacionJpaService autorizacionJpaService;
 
     public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService,
                              PreguntaService preguntaService,
@@ -54,7 +53,8 @@ public class EvaluacionService {
                              InscripcionJpaService inscripcionJpaService,
                              ResultadoEvaluacionJpaService resultadoJpaService,
                              SesionEvaluacionOralJpaService sesionJpaService,
-                             MensajeConversacionJpaService mensajeJpaService) {
+                             MensajeConversacionJpaService mensajeJpaService,
+                             AutorizacionJpaService autorizacionJpaService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
@@ -66,6 +66,7 @@ public class EvaluacionService {
         this.resultadoJpaService = resultadoJpaService;
         this.sesionJpaService = sesionJpaService;
         this.mensajeJpaService = mensajeJpaService;
+        this.autorizacionJpaService = autorizacionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -96,15 +97,15 @@ public class EvaluacionService {
     }
 
     public Integer versionDeEvaluacion(int evaluacionId) {
-        return authDAO.versionDeEvaluacion(evaluacionId);
+        return autorizacionJpaService.versionDeEvaluacion(evaluacionId);
     }
 
     public Integer versionDePregunta(int preguntaId) {
-        return authDAO.versionDePregunta(preguntaId);
+        return autorizacionJpaService.versionDePregunta(preguntaId);
     }
 
     public Integer versionDeTema(int temaId) {
-        return authDAO.versionDeTema(temaId);
+        return autorizacionJpaService.versionDeTema(temaId);
     }
 
     public boolean existeResultadoDeEstudiante(int evaluacionId, int estudianteId) {

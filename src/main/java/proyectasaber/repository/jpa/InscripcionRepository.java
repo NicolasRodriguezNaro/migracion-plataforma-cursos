@@ -77,4 +77,12 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Intege
             + "WHERE t.id_tema = :idTema", nativeQuery = true)
     int contarTemaDeInscripcion(@Param("idInscripcion") int idInscripcion,
                                 @Param("idTema") int idTema);
+
+    @Query(value = "SELECT COUNT(*) FROM inscripcion i "
+            + "JOIN curso_version cv ON cv.id_curso_version = i.id_curso_version "
+            + "JOIN curso c ON c.id_curso = cv.id_curso "
+            + "WHERE i.id_aprendiz = :idAprendiz AND c.id_docente = :idDocente",
+            nativeQuery = true)
+    long contarEstudianteEnCursoDeDocente(@Param("idAprendiz") int idAprendiz,
+                                          @Param("idDocente") int idDocente);
 }

@@ -208,8 +208,13 @@ los recursos sean validos.
     con `Connection` conservan la transaccion unica de confirmacion Wompi
     (suscripcion + pago + factura idempotente) y el alta de suscripcion en el
     registro de usuarios.
-- Pendientes (siguen con los DAOs JDBC): `FinanzasDAO` y `AutorizacionDAO`
-  auxiliar.
+  - Autorizacion (`curso`, `curso_version`, `modulo`, `tema`, `evaluacion`,
+    `pregunta`, `resultado_evaluacion`, `inscripcion`, `reporte_desempeno`,
+    `recurso_multimedia`, `usuario`, `usuario_rol`): `AutorizacionJpaService`
+    sobre los repositorios JPA existentes; `Autorizacion` delega en el servicio
+    configurado al arranque (`AutorizacionRuntime`) y falla cerrada si no esta
+    disponible.
+- Pendientes (sigue con el DAO JDBC): `FinanzasDAO`.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

@@ -3,17 +3,123 @@ package proyectasaber.security;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.Set;
-import proyectasaber.repository.jdbc.AutorizacionDAO;
+import proyectasaber.service.AutorizacionJpaService;
 
 /**
  * Reglas centrales de autorizacion. La identidad siempre sale del request
  * inyectado por AuthFilter, nunca de parametros enviados por el cliente.
+ * Las consultas de propiedad se delegan al servicio JPA configurado al
+ * arrancar; si no esta disponible, la autorizacion falla cerrada.
  */
 public final class Autorizacion {
 
-    private static final AutorizacionDAO DAO = new AutorizacionDAO();
+    private static volatile AutorizacionJpaService servicio;
 
     private Autorizacion() {
+    }
+
+    public static void configurar(AutorizacionJpaService s) {
+        servicio = s;
+    }
+
+    private static Integer jpaDocenteDeCurso(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeCurso(id) : null;
+    }
+
+    private static Integer jpaDocenteDeVersion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeVersion(id) : null;
+    }
+
+    private static Integer jpaDocenteDeModulo(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeModulo(id) : null;
+    }
+
+    private static Integer jpaDocenteDeTema(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeTema(id) : null;
+    }
+
+    private static Integer jpaDocenteDeEvaluacion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeEvaluacion(id) : null;
+    }
+
+    private static Integer jpaDocenteDePregunta(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDePregunta(id) : null;
+    }
+
+    private static Integer jpaDocenteDeInscripcion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.docenteDeInscripcion(id) : null;
+    }
+
+    private static Integer jpaVersionDeModulo(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.versionDeModulo(id) : null;
+    }
+
+    private static Integer jpaVersionDeTema(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.versionDeTema(id) : null;
+    }
+
+    private static Integer jpaVersionDeEvaluacion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.versionDeEvaluacion(id) : null;
+    }
+
+    private static Integer jpaVersionDePregunta(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.versionDePregunta(id) : null;
+    }
+
+    private static Integer jpaCursoDeVersion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.cursoDeVersion(id) : null;
+    }
+
+    private static Integer jpaEstudianteDeInscripcion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.estudianteDeInscripcion(id) : null;
+    }
+
+    private static String jpaEstadoVersion(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.estadoVersion(id) : null;
+    }
+
+    private static boolean jpaCursoActivo(int id) {
+        AutorizacionJpaService s = servicio;
+        return s != null && s.cursoActivo(id);
+    }
+
+    private static boolean jpaEstudianteEnVersion(int estudianteId, int versionId) {
+        AutorizacionJpaService s = servicio;
+        return s != null && s.estudianteEnVersion(estudianteId, versionId);
+    }
+
+    private static boolean jpaEstudianteEnCursoDeDocente(int estudianteId, int docenteId) {
+        AutorizacionJpaService s = servicio;
+        return s != null && s.estudianteEnCursoDeDocente(estudianteId, docenteId);
+    }
+
+    private static boolean jpaEsColaboradorDeCurso(int idUsuario, int idCurso) {
+        AutorizacionJpaService s = servicio;
+        return s != null && s.esColaboradorDeCurso(idUsuario, idCurso);
+    }
+
+    private static Integer jpaVersionAprobadaDeCurso(int cursoId) {
+        AutorizacionJpaService s = servicio;
+        return s != null ? s.versionAprobadaDeCurso(cursoId) : null;
+    }
+
+    private static boolean jpaVersionPerteneceACurso(int versionId, int cursoId) {
+        AutorizacionJpaService s = servicio;
+        return s != null && s.versionPerteneceACurso(versionId, cursoId);
     }
 
     @SuppressWarnings("unchecked")
@@ -37,7 +143,7 @@ public final class Autorizacion {
 
     public static boolean esColaboradorDeCurso(int cursoId, HttpServletRequest req) {
         Integer uid = usuarioId(req);
-        return uid != null && DAO.esColaboradorDeCurso(uid, cursoId);
+        return uid != null && jpaEsColaboradorDeCurso(uid, cursoId);
     }
 
     public static boolean puedeGestionarCurso(int cursoId, HttpServletRequest req) {
@@ -73,20 +179,20 @@ public final class Autorizacion {
     public static boolean duenoCurso(int cursoId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeCurso(cursoId);
+        Integer dueno = jpaDocenteDeCurso(cursoId);
         return uid != null && dueno != null && dueno.equals(uid);
     }
 
     private static boolean colaboradorEnVersion(Integer uid, int versionId) {
         if (uid == null) return false;
-        Integer cursoId = DAO.cursoDeVersion(versionId);
-        return cursoId != null && DAO.esColaboradorDeCurso(uid, cursoId);
+        Integer cursoId = jpaCursoDeVersion(versionId);
+        return cursoId != null && jpaEsColaboradorDeCurso(uid, cursoId);
     }
 
     public static boolean duenoVersion(int versionId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeVersion(versionId);
+        Integer dueno = jpaDocenteDeVersion(versionId);
         if (uid != null && dueno != null && dueno.equals(uid)) return true;
         return colaboradorEnVersion(uid, versionId);
     }
@@ -94,36 +200,36 @@ public final class Autorizacion {
     public static boolean duenoModulo(int moduloId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeModulo(moduloId);
+        Integer dueno = jpaDocenteDeModulo(moduloId);
         if (uid != null && dueno != null && dueno.equals(uid)) return true;
-        Integer versionId = DAO.versionDeModulo(moduloId);
+        Integer versionId = jpaVersionDeModulo(moduloId);
         return colaboradorEnVersion(uid, versionId != null ? versionId : 0);
     }
 
     public static boolean duenoTema(int temaId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeTema(temaId);
+        Integer dueno = jpaDocenteDeTema(temaId);
         if (uid != null && dueno != null && dueno.equals(uid)) return true;
-        Integer versionId = DAO.versionDeTema(temaId);
+        Integer versionId = jpaVersionDeTema(temaId);
         return colaboradorEnVersion(uid, versionId != null ? versionId : 0);
     }
 
     public static boolean duenoEvaluacion(int evaluacionId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeEvaluacion(evaluacionId);
+        Integer dueno = jpaDocenteDeEvaluacion(evaluacionId);
         if (uid != null && dueno != null && dueno.equals(uid)) return true;
-        Integer versionId = DAO.versionDeEvaluacion(evaluacionId);
+        Integer versionId = jpaVersionDeEvaluacion(evaluacionId);
         return colaboradorEnVersion(uid, versionId != null ? versionId : 0);
     }
 
     public static boolean duenoPregunta(int preguntaId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDePregunta(preguntaId);
+        Integer dueno = jpaDocenteDePregunta(preguntaId);
         if (uid != null && dueno != null && dueno.equals(uid)) return true;
-        Integer versionId = DAO.versionDePregunta(preguntaId);
+        Integer versionId = jpaVersionDePregunta(preguntaId);
         return colaboradorEnVersion(uid, versionId != null ? versionId : 0);
     }
 
@@ -134,12 +240,12 @@ public final class Autorizacion {
     public static boolean duenoInscripcion(int inscripcionId, HttpServletRequest req) {
         if (admin(req)) return true;
         Integer uid = usuarioId(req);
-        Integer dueno = DAO.docenteDeInscripcion(inscripcionId);
+        Integer dueno = jpaDocenteDeInscripcion(inscripcionId);
         return uid != null && dueno != null && dueno.equals(uid);
     }
 
     public static boolean esVersionBorrador(int versionId) {
-        return "BORRADOR".equals(DAO.estadoVersion(versionId));
+        return "BORRADOR".equals(jpaEstadoVersion(versionId));
     }
 
     public static boolean esVersionBorrador(Integer versionId) {
@@ -151,7 +257,7 @@ public final class Autorizacion {
         if (duenoCurso(cursoId, req)) return true;
         if (esColaboradorDeCurso(cursoId, req)) return true;
         Integer versionAprobada = versionAprobadaDeCurso(cursoId);
-        return versionAprobada != null && DAO.cursoActivo(cursoId);
+        return versionAprobada != null && jpaCursoActivo(cursoId);
     }
 
     public static boolean puedeVerVersion(int versionId, HttpServletRequest req) {
@@ -159,10 +265,10 @@ public final class Autorizacion {
         if (duenoVersion(versionId, req)) return true;
         Integer uid = usuarioId(req);
         if (uid == null) return false;
-        if (DAO.estudianteEnVersion(uid, versionId)) return true;
-        String estado = DAO.estadoVersion(versionId);
-        Integer cursoId = DAO.cursoDeVersion(versionId);
-        return "APROBADO".equals(estado) && cursoId != null && DAO.cursoActivo(cursoId);
+        if (jpaEstudianteEnVersion(uid, versionId)) return true;
+        String estado = jpaEstadoVersion(versionId);
+        Integer cursoId = jpaCursoDeVersion(versionId);
+        return "APROBADO".equals(estado) && cursoId != null && jpaCursoActivo(cursoId);
     }
 
     /**
@@ -174,16 +280,16 @@ public final class Autorizacion {
         if (admin(req) || puedeRevisarCursos(req)) return true;
         if (duenoVersion(versionId, req)) return true;
         Integer uid = usuarioId(req);
-        return uid != null && DAO.estudianteEnVersion(uid, versionId);
+        return uid != null && jpaEstudianteEnVersion(uid, versionId);
     }
 
     public static boolean puedeVerModulo(int moduloId, HttpServletRequest req) {
-        Integer versionId = DAO.versionDeModulo(moduloId);
+        Integer versionId = jpaVersionDeModulo(moduloId);
         return versionId != null && puedeVerContenidoVersion(versionId, req);
     }
 
     public static boolean puedeVerTema(int temaId, HttpServletRequest req) {
-        Integer versionId = DAO.versionDeTema(temaId);
+        Integer versionId = jpaVersionDeTema(temaId);
         return versionId != null && puedeVerContenidoVersion(versionId, req);
     }
 
@@ -195,8 +301,8 @@ public final class Autorizacion {
         if (admin(req) || puedeRevisarCursos(req)) return true;
         if (duenoEvaluacion(evaluacionId, req)) return true;
         Integer uid = usuarioId(req);
-        Integer versionId = DAO.versionDeEvaluacion(evaluacionId);
-        return uid != null && versionId != null && DAO.estudianteEnVersion(uid, versionId);
+        Integer versionId = jpaVersionDeEvaluacion(evaluacionId);
+        return uid != null && versionId != null && jpaEstudianteEnVersion(uid, versionId);
     }
 
     public static boolean puedeVerEstudiante(int estudianteId, HttpServletRequest req) {
@@ -204,13 +310,13 @@ public final class Autorizacion {
         if (uid == null) return false;
         if (uid == estudianteId) return true;
         if (admin(req)) return true;
-        if (docente(req)) return DAO.estudianteEnCursoDeDocente(estudianteId, uid);
+        if (docente(req)) return jpaEstudianteEnCursoDeDocente(estudianteId, uid);
         return false;
     }
 
     public static boolean puedeVerInscripcion(int inscripcionId, HttpServletRequest req) {
         Integer uid = usuarioId(req);
-        Integer aprendiz = DAO.estudianteDeInscripcion(inscripcionId);
+        Integer aprendiz = jpaEstudianteDeInscripcion(inscripcionId);
         if (uid == null || aprendiz == null) return false;
         if (uid.equals(aprendiz)) return true;
         if (admin(req)) return true;
@@ -219,18 +325,16 @@ public final class Autorizacion {
 
     public static boolean puedeEditarInscripcion(int inscripcionId, HttpServletRequest req) {
         Integer uid = usuarioId(req);
-        Integer aprendiz = DAO.estudianteDeInscripcion(inscripcionId);
+        Integer aprendiz = jpaEstudianteDeInscripcion(inscripcionId);
         if (uid == null || aprendiz == null) return false;
         return uid.equals(aprendiz) || admin(req);
     }
 
     public static boolean versionPerteneceACurso(int versionId, int cursoId) {
-        return DAO.versionPerteneceACurso(versionId, cursoId);
+        return jpaVersionPerteneceACurso(versionId, cursoId);
     }
 
     private static Integer versionAprobadaDeCurso(int cursoId) {
-        // Se usa el estado de una version aprobada; el detalle exacto lo
-        // resuelve la consulta de autorizacion sobre curso_version.
-        return DAO.versionAprobadaDeCurso(cursoId);
+        return jpaVersionAprobadaDeCurso(cursoId);
     }
 }
