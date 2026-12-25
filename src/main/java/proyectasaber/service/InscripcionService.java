@@ -10,10 +10,10 @@ import proyectasaber.repository.jdbc.CertificadoDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
-import proyectasaber.repository.jdbc.RetroalimentacionCursoDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
@@ -32,8 +32,12 @@ public class InscripcionService {
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoDAO cursoDAO = new CursoDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
-    private final RetroalimentacionCursoDAO retroalimentacionDAO = new RetroalimentacionCursoDAO();
+    private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final SesionEvaluacionOralDAO sesionOralDAO = new SesionEvaluacionOralDAO();
+
+    public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository) {
+        this.retroalimentacionRepository = retroalimentacionRepository;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -197,7 +201,7 @@ public class InscripcionService {
     public Resultado eliminar(int idInscripcion) {
         boolean tieneHistorial = certificadoDAO.buscarPorInscripcion(idInscripcion) != null
                 || !resultadoDAO.buscarPorInscripcion(idInscripcion).isEmpty()
-                || retroalimentacionDAO.buscarPorInscripcion(idInscripcion) != null
+                || retroalimentacionRepository.findByIdInscripcion(idInscripcion).isPresent()
                 || !sesionOralDAO.buscarPorInscripcion(idInscripcion).isEmpty();
         if (tieneHistorial) {
             return new Resultado(409,

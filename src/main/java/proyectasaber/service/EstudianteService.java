@@ -14,9 +14,9 @@ import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
-import proyectasaber.repository.jdbc.RetroalimentacionCursoDAO;
 import proyectasaber.repository.jdbc.ServicioEvaluacionIADAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 
 import java.sql.Connection;
 import java.util.ArrayList;
@@ -34,9 +34,13 @@ public class EstudianteService {
     private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
-    private final RetroalimentacionCursoDAO retroalimentacionDAO = new RetroalimentacionCursoDAO();
+    private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final ServicioEvaluacionIADAO servicioIADAO = new ServicioEvaluacionIADAO();
     private final ServicioEvaluacionIA servicioIA = new ServicioEvaluacionIA();
+
+    public EstudianteService(RetroalimentacionCursoRepository retroalimentacionRepository) {
+        this.retroalimentacionRepository = retroalimentacionRepository;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -64,7 +68,7 @@ public class EstudianteService {
     }
 
     public String retroalimentacionJson(int inscripcionId) {
-        RetroalimentacionCurso r = retroalimentacionDAO.buscarPorInscripcion(inscripcionId);
+        RetroalimentacionCurso r = retroalimentacionRepository.findByIdInscripcion(inscripcionId).orElse(null);
         return r == null ? "{\"vacia\":true}" : toJsonRetro(r);
     }
 
@@ -123,7 +127,7 @@ public class EstudianteService {
     // ---------- Retroalimentacion ----------
 
     public String generarRetroalimentacion(int inscripcionId) {
-        RetroalimentacionCurso existente = retroalimentacionDAO.buscarPorInscripcion(inscripcionId);
+        RetroalimentacionCurso existente = retroalimentacionRepository.findByIdInscripcion(inscripcionId).orElse(null);
         if (existente != null) {
             return toJsonRetro(existente);
         }
@@ -188,10 +192,15 @@ public class EstudianteService {
             r.recomendacionesRetroalimentacionCurso = resumen;
         }
         r.idInscripcion = inscripcionId;
-        r.idServicioEvaluacionIA = servicios.isEmpty() ? 0 : servicios.get(0);
+        r.idServicioEvaluacionIA = servicios.isEmpty() ? null : servicios.get(0);
 
-        boolean ok = retroalimentacionDAO.crearRetroalimentacionCurso(r);
-        return ok ? toJsonRetro(r) : "{\"error\":\"No se pudo generar\"}";
+        try {
+            r = retroalimentacionRepository.save(r);
+        } catch (Exception ex) {
+            System.err.println("No se pudo guardar retroalimentacion: " + ex.getMessage());
+            return "{\"error\":\"No se pudo generar\"}";
+        }
+        return toJsonRetro(r);
     }
 
     private String toJsonRetro(RetroalimentacionCurso r) {
