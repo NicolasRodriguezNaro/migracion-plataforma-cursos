@@ -23,7 +23,6 @@ import proyectasaber.repository.jdbc.EvaluacionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ModuloDAO;
-import proyectasaber.repository.jdbc.PreguntaDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.TemaDAO;
@@ -40,7 +39,7 @@ import java.util.function.IntFunction;
 public class EvaluacionService {
 
     private final EvaluacionDAO evaluacionDAO = new EvaluacionDAO();
-    private final PreguntaDAO preguntaDAO = new PreguntaDAO();
+    private final PreguntaService preguntaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final ConfiguracionEvaluacionIAService configuracionIAService;
@@ -52,8 +51,10 @@ public class EvaluacionService {
     private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
-    public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService) {
+    public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService,
+                             PreguntaService preguntaService) {
         this.configuracionIAService = configuracionIAService;
+        this.preguntaService = preguntaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -123,7 +124,7 @@ public class EvaluacionService {
     }
 
     public String preguntasJson(int evaluacionId, boolean incluirRespuesta) {
-        List<Pregunta> lista = preguntaDAO.buscarPorEvaluacion(evaluacionId);
+        List<Pregunta> lista = preguntaService.buscarPorEvaluacion(evaluacionId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Pregunta p = lista.get(i);
@@ -186,7 +187,7 @@ public class EvaluacionService {
         sb.append(",\"respuestaTexto\":\"").append(escapeJson(r.respuestaTextoResultadoEvaluacion)).append("\"");
         sb.append(",\"preguntas\":[");
         if (e != null) {
-            List<Pregunta> preguntas = preguntaDAO.buscarPorEvaluacion(r.idEvaluacion);
+            List<Pregunta> preguntas = preguntaService.buscarPorEvaluacion(r.idEvaluacion);
             for (int i = 0; i < preguntas.size(); i++) {
                 Pregunta p = preguntas.get(i);
                 sb.append("{\"id\":").append(p.getIdPregunta())
@@ -293,7 +294,7 @@ public class EvaluacionService {
         p.respuestaCorrectaPregunta = respuestaCorrecta;
         parseOpciones(p, opciones);
         p.idEvaluacion = evaluacionId;
-        boolean ok = preguntaDAO.crearPregunta(p);
+        boolean ok = preguntaService.crearPregunta(p);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Pregunta creada\",\"id\":" + p.getIdPregunta() + "}"
                 : "{\"error\":\"No se pudo crear\"}");
@@ -305,14 +306,14 @@ public class EvaluacionService {
         p.enunciadoPregunta = enunciado;
         p.respuestaCorrectaPregunta = respuestaCorrecta;
         parseOpciones(p, opciones);
-        boolean ok = preguntaDAO.actualizarPregunta(p);
+        boolean ok = preguntaService.actualizarPregunta(p);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Pregunta actualizada\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");
     }
 
     public Resultado eliminarPregunta(int idPregunta) {
-        boolean ok = preguntaDAO.eliminarPregunta(idPregunta);
+        boolean ok = preguntaService.eliminarPregunta(idPregunta);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Pregunta eliminada\"}"
                 : "{\"error\":\"No se pudo eliminar\"}");
@@ -350,7 +351,7 @@ public class EvaluacionService {
         if (ev == null) {
             return new Resultado(200, "{\"error\":\"Evaluacion no encontrada\"}");
         }
-        List<Pregunta> preguntas = preguntaDAO.buscarPorEvaluacion(evaluacionId);
+        List<Pregunta> preguntas = preguntaService.buscarPorEvaluacion(evaluacionId);
         int correctas = 0;
         int total = preguntas.size();
         StringBuilder detalle = new StringBuilder("[");
@@ -402,7 +403,7 @@ public class EvaluacionService {
 
     /** Califica las respuestas de una evaluacion escrita sin registrar nota. */
     public String calificar(int evaluacionId, IntFunction<String> respuestaDePregunta) {
-        List<Pregunta> preguntas = preguntaDAO.buscarPorEvaluacion(evaluacionId);
+        List<Pregunta> preguntas = preguntaService.buscarPorEvaluacion(evaluacionId);
         int correctas = 0;
         int total = preguntas.size();
         StringBuilder detalle = new StringBuilder("[");

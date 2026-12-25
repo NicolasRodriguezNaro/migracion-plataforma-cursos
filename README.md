@@ -147,6 +147,8 @@ los recursos sean validos.
     `ServicioEvaluacionIA` como bean Spring.
   - Planes de suscripcion (`plan_suscripcion`): `PlanSuscripcionService` +
     `PlanSuscripcionRepository` (beneficios TEXT mapeados a lista).
+  - Preguntas de evaluacion (`pregunta`): `PreguntaService` +
+    `PreguntaRepository` (opciones TEXT en JSON mapeadas a lista).
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones, cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
   configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.

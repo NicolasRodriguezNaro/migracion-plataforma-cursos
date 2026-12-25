@@ -70,14 +70,23 @@ public class EvaluacionEscritaDAO {
         if (respuestasEvaluacionEscrita == null || respuestasEvaluacionEscrita.isEmpty()) return 0f;
         int correctas = 0;
         int total = 0;
-        PreguntaDAO preguntaDAO = new PreguntaDAO();
-        for (Map.Entry<Integer, String> entrada : respuestasEvaluacionEscrita.entrySet()) {
-            total++;
-            proyectasaber.domain.Pregunta p = preguntaDAO.buscarPorId(entrada.getKey());
-            if (p != null && p.respuestaCorrectaPregunta != null
-                    && p.respuestaCorrectaPregunta.equalsIgnoreCase(entrada.getValue())) {
-                correctas++;
+        String sql = "SELECT respuesta_correcta_pregunta FROM pregunta WHERE id_pregunta = ?";
+        try (Connection conn = Conexion.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (Map.Entry<Integer, String> entrada : respuestasEvaluacionEscrita.entrySet()) {
+                total++;
+                ps.setInt(1, entrada.getKey());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String correcta = rs.getString(1);
+                        if (correcta != null && correcta.equalsIgnoreCase(entrada.getValue())) {
+                            correctas++;
+                        }
+                    }
+                }
             }
+        } catch (SQLException e) {
+            LogUtil.error(LOG, "EvaluacionEscritaDAO.calificarRespuestasEvaluacionEscrita", e);
         }
         return total > 0 ? (correctas * 100f) / total : 0f;
     }
