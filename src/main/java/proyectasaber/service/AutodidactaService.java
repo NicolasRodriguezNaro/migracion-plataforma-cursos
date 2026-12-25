@@ -9,7 +9,6 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.repository.jdbc.AutodidactaDAO;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.util.HashSet;
@@ -29,16 +28,18 @@ public class AutodidactaService {
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
 
     public AutodidactaService(RutaAprendizajeService rutaService,
                               CursoEnRutaService cursoEnRutaService,
                               CursoJpaService cursoJpaService,
-                              CursoVersionService versionService) {
+                              CursoVersionService versionService,
+                              InscripcionJpaService inscripcionJpaService) {
         this.rutaService = rutaService;
         this.cursoEnRutaService = cursoEnRutaService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -86,7 +87,7 @@ public class AutodidactaService {
           .append(",\"descripcion\":\"").append(escapeJson(r.descripcionRutaAprendizaje)).append("\"")
           .append(",\"cursos\":[");
         Set<Integer> versionesInscritas = new HashSet<>();
-        for (Inscripcion ins : inscripcionDAO.buscarPorAprendiz(r.idAutodidacta)) {
+        for (Inscripcion ins : inscripcionJpaService.buscarPorAprendiz(r.idAutodidacta)) {
             versionesInscritas.add(ins.idCursoVersion);
         }
         List<CursoEnRuta> cursos = cursoEnRutaService.buscarPorRutaAprendizaje(r.getIdRutaAprendizaje());

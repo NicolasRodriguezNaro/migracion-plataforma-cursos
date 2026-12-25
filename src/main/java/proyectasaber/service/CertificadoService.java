@@ -6,7 +6,6 @@ import proyectasaber.domain.CertificadoPdfGenerator;
 import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
 
@@ -23,14 +22,16 @@ import java.util.UUID;
 public class CertificadoService {
 
     private final CertificadoRepository certificadoRepository;
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoVersionService cursoVersionService;
 
     public CertificadoService(CertificadoRepository certificadoRepository,
-                              CursoVersionService cursoVersionService) {
+                              CursoVersionService cursoVersionService,
+                              InscripcionJpaService inscripcionJpaService) {
         this.certificadoRepository = certificadoRepository;
         this.cursoVersionService = cursoVersionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -47,7 +48,7 @@ public class CertificadoService {
         if (c == null) {
             return "{\"valido\":false}";
         }
-        Inscripcion ins = inscripcionDAO.buscarPorId(c.idInscripcion);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(c.idInscripcion);
         int idEst = ins != null ? ins.idAprendiz : 0;
         return "{\"valido\":true"
                 + ",\"codigo\":\"" + escapeJson(c.codigoVerificacionCertificado) + "\""
@@ -78,7 +79,7 @@ public class CertificadoService {
 
     /** Genera el PDF del certificado de un estudiante en una version de curso. */
     public ResultadoPdf generarPdf(int estudianteId, int cursoVersionId, String baseUrl) {
-        Inscripcion ins = inscripcionDAO.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
         if (ins == null) {
             return new ResultadoPdf(200, "{\"error\":\"No existe inscripcion para este curso\"}", null);
         }
@@ -102,16 +103,16 @@ public class CertificadoService {
 
     /** Emite el certificado si el curso esta realmente completado. */
     public Resultado generar(int estudianteId, int cursoVersionId) {
-        Inscripcion ins = inscripcionDAO.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
         if (ins == null) {
             return new Resultado(200, "{\"error\":\"El estudiante no esta inscrito en este curso\"}");
         }
 
         // El certificado solo se emite con el curso realmente completado
         // (todos los temas de la version, no solo un campo almacenado).
-        inscripcionDAO.recalcularProgresoInscripcion(ins.getIdInscripcion());
-        ins = inscripcionDAO.buscarPorId(ins.getIdInscripcion());
-        if (ins == null || !inscripcionDAO.puedeCertificarseInscripcion(ins.getIdInscripcion())) {
+        inscripcionJpaService.recalcularProgresoInscripcion(ins.getIdInscripcion());
+        ins = inscripcionJpaService.buscarPorId(ins.getIdInscripcion());
+        if (ins == null || !inscripcionJpaService.puedeCertificarseInscripcion(ins.getIdInscripcion())) {
             return new Resultado(200,
                     "{\"error\":\"Aun no completas el curso. El certificado se emite al llegar al 100% del progreso\"}");
         }
@@ -136,7 +137,7 @@ public class CertificadoService {
     /** Equivalente a CertificadoDAO.emitirCertificado usando el repositorio JPA. */
     private Certificado emitirCertificado(int idInscripcion) {
         try {
-            Inscripcion ins = inscripcionDAO.buscarPorId(idInscripcion);
+            Inscripcion ins = inscripcionJpaService.buscarPorId(idInscripcion);
             if (ins == null) return null;
             Optional<Certificado> existente =
                     certificadoRepository.findFirstByIdInscripcion(idInscripcion);

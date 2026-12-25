@@ -6,7 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
@@ -24,7 +23,7 @@ import java.util.List;
 @Service
 public class InscripcionService {
 
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final CursoVersionService versionService;
     private final CertificadoRepository certificadoRepository;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
@@ -36,11 +35,13 @@ public class InscripcionService {
     public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository,
                               CertificadoRepository certificadoRepository,
                               CursoJpaService cursoJpaService,
-                              CursoVersionService versionService) {
+                              CursoVersionService versionService,
+                              InscripcionJpaService inscripcionJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.certificadoRepository = certificadoRepository;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -50,7 +51,7 @@ public class InscripcionService {
     // ---------- Lecturas (GET) ----------
 
     public String statsJson(int estudianteId) {
-        List<Inscripcion> inscripciones = inscripcionDAO.buscarPorAprendiz(estudianteId);
+        List<Inscripcion> inscripciones = inscripcionJpaService.buscarPorAprendiz(estudianteId);
         float totalProgreso = 0f;
         for (Inscripcion ins : inscripciones) totalProgreso += ins.progresoPorcentajeInscripcion;
         float promedio = inscripciones.isEmpty() ? 0f : totalProgreso / inscripciones.size();
@@ -61,7 +62,7 @@ public class InscripcionService {
     }
 
     public String temasCompletadosJson(int idInscripcion) {
-        Inscripcion ins = inscripcionDAO.buscarPorId(idInscripcion);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(idInscripcion);
         if (ins == null) {
             return "{\"error\":\"Inscripcion no encontrada\"}";
         }
@@ -70,7 +71,7 @@ public class InscripcionService {
     }
 
     public String existeInscripcionJson(int estudianteId, int cursoVersionId) {
-        Inscripcion ins = inscripcionDAO.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
         if (ins != null) {
             return "{\"existe\":true,\"id\":" + ins.getIdInscripcion()
                     + ",\"progreso\":" + ins.progresoPorcentajeInscripcion
@@ -80,7 +81,7 @@ public class InscripcionService {
     }
 
     public String inscritosPorVersionJson(int versionId) {
-        List<Inscripcion> lista = inscripcionDAO.buscarPorCursoVersion(versionId);
+        List<Inscripcion> lista = inscripcionJpaService.buscarPorCursoVersion(versionId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Inscripcion ins = lista.get(i);
@@ -100,7 +101,7 @@ public class InscripcionService {
     }
 
     public String inscripcionesPorAprendizJson(int estudianteId) {
-        List<Inscripcion> lista = inscripcionDAO.buscarPorAprendiz(estudianteId);
+        List<Inscripcion> lista = inscripcionJpaService.buscarPorAprendiz(estudianteId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Inscripcion ins = lista.get(i);
@@ -146,13 +147,13 @@ public class InscripcionService {
                     "{\"error\":\"Este curso es de pago. Debes comprarlo con Wompi para inscribirte.\"}");
         }
 
-        Inscripcion existente = inscripcionDAO.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
+        Inscripcion existente = inscripcionJpaService.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
         if (existente != null) {
             return new Resultado(200, "{\"error\":\"Ya esta inscrito en este curso\"}");
         }
-        boolean ok = inscripcionDAO.crearInscripcion(estudianteId, cursoVersionId);
+        boolean ok = inscripcionJpaService.crearInscripcion(estudianteId, cursoVersionId);
         if (ok) {
-            Inscripcion creada = inscripcionDAO.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
+            Inscripcion creada = inscripcionJpaService.buscarPorAprendizYCursoVersion(estudianteId, cursoVersionId);
             return new Resultado(200, "{\"mensaje\":\"Inscrito correctamente\",\"id\":"
                     + (creada != null ? creada.getIdInscripcion() : 0) + "}");
         }
@@ -161,21 +162,21 @@ public class InscripcionService {
 
     public Resultado actualizarProgreso(int idInscripcion) {
         // El progreso siempre se recalcula en el servidor.
-        float progreso = inscripcionDAO.recalcularProgresoInscripcion(idInscripcion);
+        float progreso = inscripcionJpaService.recalcularProgresoInscripcion(idInscripcion);
         return new Resultado(200, "{\"mensaje\":\"Progreso actualizado\",\"progreso\":" + progreso + "}");
     }
 
     public Resultado completarTema(int idInscripcion, int idTema) {
         // El tema debe pertenecer a la version de la inscripcion.
-        Inscripcion ins = inscripcionDAO.buscarPorId(idInscripcion);
-        if (ins == null || !inscripcionDAO.temaPerteneceAInscripcion(idInscripcion, idTema)) {
+        Inscripcion ins = inscripcionJpaService.buscarPorId(idInscripcion);
+        if (ins == null || !inscripcionJpaService.temaPerteneceAInscripcion(idInscripcion, idTema)) {
             return new Resultado(403, "{\"error\":\"El tema no pertenece a tu curso\"}");
         }
-        if (!inscripcionDAO.marcarTemaCompletado(idInscripcion, idTema)) {
+        if (!inscripcionJpaService.marcarTemaCompletado(idInscripcion, idTema)) {
             return new Resultado(400, "{\"error\":\"No se pudo completar el tema\"}");
         }
-        inscripcionDAO.recalcularProgresoInscripcion(idInscripcion);
-        Inscripcion actualizada = inscripcionDAO.buscarPorId(idInscripcion);
+        inscripcionJpaService.recalcularProgresoInscripcion(idInscripcion);
+        Inscripcion actualizada = inscripcionJpaService.buscarPorId(idInscripcion);
         if (actualizada == null) {
             return new Resultado(200, "{\"error\":\"No se pudo completar el tema\"}");
         }
@@ -186,15 +187,15 @@ public class InscripcionService {
 
     public Resultado finalizar(int idInscripcion) {
         // Recalcula en el servidor antes de confiar en el progreso.
-        inscripcionDAO.recalcularProgresoInscripcion(idInscripcion);
-        Inscripcion ins = inscripcionDAO.buscarPorId(idInscripcion);
+        inscripcionJpaService.recalcularProgresoInscripcion(idInscripcion);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(idInscripcion);
         if (ins == null) {
             return new Resultado(200, "{\"error\":\"Inscripcion no encontrada\"}");
         }
-        if (!inscripcionDAO.estaCursoCompletado(idInscripcion)) {
+        if (!inscripcionJpaService.estaCursoCompletado(idInscripcion)) {
             return new Resultado(200, "{\"error\":\"Aun no completas todos los temas del curso\"}");
         }
-        boolean ok = inscripcionDAO.finalizarInscripcion(idInscripcion);
+        boolean ok = inscripcionJpaService.finalizarInscripcion(idInscripcion);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Inscripcion finalizada\"}"
                 : "{\"error\":\"No se pudo finalizar\"}");
@@ -211,7 +212,7 @@ public class InscripcionService {
             return new Resultado(409,
                     "{\"error\":\"No se puede eliminar: la inscripcion tiene historial academico\"}");
         }
-        boolean ok = inscripcionDAO.eliminarInscripcion(idInscripcion);
+        boolean ok = inscripcionJpaService.eliminarInscripcion(idInscripcion);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Inscripcion eliminada\"}"
                 : "{\"error\":\"No se pudo eliminar\"}");

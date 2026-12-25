@@ -167,13 +167,15 @@ los recursos sean validos.
     equivalente al DAO original).
   - Cursos y versiones (`curso`, `curso_version`): `CursoJpaService` +
     `CursoRepository` y `CursoVersionService` + `CursoVersionRepository`;
-    `InscripcionDAO` y `AutorizacionDAO` conservan sus consultas auxiliares
-    sobre `curso_version`.
+    `AutorizacionDAO` conserva su consulta auxiliar sobre `curso_version`.
+  - Inscripciones y temas completados (`inscripcion`, `tema_completado`):
+    `InscripcionJpaService` + `InscripcionRepository` y
+    `TemaCompletadoRepository` (clave compuesta; altas idempotentes y triggers
+    existentes).
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles, perfiles
-  (administrador, docente, estudiante y autodidacta), inscripciones, recursos
-  multimedia, resultados de evaluacion, finanzas/pagos/facturas/suscripciones,
-  resumen global, sesion oral, mensajes de conversacion y recuperacion de
-  contrasena.
+  (administrador, docente, estudiante y autodidacta), recursos multimedia,
+  resultados de evaluacion, finanzas/pagos/facturas/suscripciones, resumen
+  global, sesion oral, mensajes de conversacion y recuperacion de contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

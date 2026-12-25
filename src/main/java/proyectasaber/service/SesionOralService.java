@@ -14,7 +14,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
@@ -47,7 +46,7 @@ public class SesionOralService {
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
     private final EvaluacionRepository evaluacionRepository;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final TemaService temaService;
     private final ModuloService moduloService;
     private final CursoVersionService versionService;
@@ -64,7 +63,8 @@ public class SesionOralService {
                              TemaService temaService,
                              ModuloService moduloService,
                              ServicioEvaluacionIA servicioIA,
-                             CursoVersionService versionService) {
+                             CursoVersionService versionService,
+                             InscripcionJpaService inscripcionJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
@@ -74,6 +74,7 @@ public class SesionOralService {
         this.moduloService = moduloService;
         this.servicioIA = servicioIA;
         this.versionService = versionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -87,7 +88,7 @@ public class SesionOralService {
     }
 
     public boolean esInscripcionDeAprendiz(int inscripcionId, int usuarioId) {
-        Inscripcion ins = inscripcionDAO.buscarPorId(inscripcionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(inscripcionId);
         return ins != null && ins.idAprendiz == usuarioId;
     }
 

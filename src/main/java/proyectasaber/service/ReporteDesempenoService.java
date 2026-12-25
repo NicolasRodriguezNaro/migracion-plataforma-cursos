@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoEvaluacion;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jpa.ReporteDesempenoRepository;
 
@@ -23,11 +22,13 @@ import java.util.List;
 public class ReporteDesempenoService {
 
     private final ReporteDesempenoRepository repository;
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
 
-    public ReporteDesempenoService(ReporteDesempenoRepository repository) {
+    public ReporteDesempenoService(ReporteDesempenoRepository repository,
+                                   InscripcionJpaService inscripcionJpaService) {
         this.repository = repository;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     public ReporteDesempeno buscarPorId(int idReporteDesempeno) {
@@ -49,7 +50,7 @@ public class ReporteDesempenoService {
     }
 
     public ReporteDesempeno generarYGuardar(int idCursoVersion) {
-        List<Inscripcion> inscripciones = inscripcionDAO.buscarPorCursoVersion(idCursoVersion);
+        List<Inscripcion> inscripciones = inscripcionJpaService.buscarPorCursoVersion(idCursoVersion);
 
         float suma = 0f;
         int total = 0;

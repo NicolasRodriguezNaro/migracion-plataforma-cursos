@@ -11,7 +11,6 @@ import proyectasaber.domain.ResultadoEvaluacion;
 import proyectasaber.domain.RetroalimentacionCurso;
 import proyectasaber.domain.Usuario;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
@@ -31,7 +30,7 @@ public class EstudianteService {
     private final EstudianteDAO estudianteDAO = new EstudianteDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoVersionService cursoVersionService;
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
@@ -40,11 +39,13 @@ public class EstudianteService {
     public EstudianteService(RetroalimentacionCursoRepository retroalimentacionRepository,
                              ServicioEvaluacionIARepository servicioEvaluacionIARepository,
                              ServicioEvaluacionIA servicioIA,
-                             CursoVersionService cursoVersionService) {
+                             CursoVersionService cursoVersionService,
+                             InscripcionJpaService inscripcionJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
         this.servicioIA = servicioIA;
         this.cursoVersionService = cursoVersionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -137,7 +138,7 @@ public class EstudianteService {
             return toJsonRetro(existente);
         }
 
-        Inscripcion ins = inscripcionDAO.buscarPorId(inscripcionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(inscripcionId);
         if (ins == null) {
             return "{\"error\":\"Inscripcion no encontrada\"}";
         }

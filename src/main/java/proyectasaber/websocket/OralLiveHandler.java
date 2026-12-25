@@ -11,11 +11,11 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.SesionEvaluacionOral;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.service.ConfiguracionEvaluacionIAService;
 import proyectasaber.service.ConfiguracionSistemaService;
 import proyectasaber.service.ContextoOral;
+import proyectasaber.service.InscripcionJpaService;
 import proyectasaber.service.ServicioEvaluacionIA;
 import proyectasaber.service.SesionOralActiva;
 import proyectasaber.service.TicketOralStore;
@@ -42,7 +42,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final ConfiguracionSistemaService configuracionSistemaService;
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final TicketOralStore ticketOralStore;
     private final ServicioEvaluacionIA servicioIA;
@@ -52,12 +52,14 @@ public class OralLiveHandler extends TextWebSocketHandler {
                            ConfiguracionEvaluacionIAService configuracionIAService,
                            ConfiguracionSistemaService configuracionSistemaService,
                            ServicioEvaluacionIA servicioIA,
-                           ContextoOral contextoOral) {
+                           ContextoOral contextoOral,
+                           InscripcionJpaService inscripcionJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.servicioIA = servicioIA;
         this.contextoOral = contextoOral;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
@@ -166,7 +168,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
 
     private boolean esDueno(SesionEvaluacionOral s, TicketOralStore.Ticket t) {
         if ("ADMINISTRADOR".equals(t.rol)) return true;
-        Inscripcion ins = inscripcionDAO.buscarPorId(s.idInscripcion);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(s.idInscripcion);
         if (ins == null || ins.idAprendiz != t.idUsuario) return false;
         Integer versionEval = authDAO.versionDeEvaluacion(s.idEvaluacionOral);
         Integer versionIns = authDAO.versionDeInscripcion(s.idInscripcion);

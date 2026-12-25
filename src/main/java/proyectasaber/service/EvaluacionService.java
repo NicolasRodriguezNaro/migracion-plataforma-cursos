@@ -17,7 +17,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
@@ -38,7 +37,7 @@ public class EvaluacionService {
     private final EvaluacionRepository evaluacionRepository;
     private final PreguntaService preguntaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService cursoVersionService;
@@ -54,7 +53,8 @@ public class EvaluacionService {
                              ModuloService moduloService,
                              TemaService temaService,
                              CursoJpaService cursoJpaService,
-                             CursoVersionService cursoVersionService) {
+                             CursoVersionService cursoVersionService,
+                             InscripcionJpaService inscripcionJpaService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
@@ -62,6 +62,7 @@ public class EvaluacionService {
         this.temaService = temaService;
         this.cursoJpaService = cursoJpaService;
         this.cursoVersionService = cursoVersionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -79,7 +80,7 @@ public class EvaluacionService {
     }
 
     public Inscripcion buscarInscripcion(int id) {
-        return inscripcionDAO.buscarPorId(id);
+        return inscripcionJpaService.buscarPorId(id);
     }
 
     public ConfiguracionEvaluacionIA buscarConfigIA(int id) {
@@ -381,7 +382,7 @@ public class EvaluacionService {
 
         // El estado sale del umbral del curso, no del cliente.
         float umbral = 60f;
-        Inscripcion ins = inscripcionDAO.buscarPorId(inscripcionId);
+        Inscripcion ins = inscripcionJpaService.buscarPorId(inscripcionId);
         CursoVersion cv = ins != null ? cursoVersionService.buscarPorId(ins.idCursoVersion) : null;
         if (cv != null && cv.umbralAprobacionCursoVersion > 0) umbral = cv.umbralAprobacionCursoVersion;
         boolean aprobado = nota >= umbral;
@@ -396,8 +397,8 @@ public class EvaluacionService {
 
         // Si el tema quedo aprobado, se marca completado y se recalcula el progreso.
         if (ok && aprobado && ev.idTema > 0) {
-            inscripcionDAO.marcarTemaCompletado(inscripcionId, ev.idTema);
-            inscripcionDAO.recalcularProgresoInscripcion(inscripcionId);
+            inscripcionJpaService.marcarTemaCompletado(inscripcionId, ev.idTema);
+            inscripcionJpaService.recalcularProgresoInscripcion(inscripcionId);
         }
 
         return new Resultado(200, ok

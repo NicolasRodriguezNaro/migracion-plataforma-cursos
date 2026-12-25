@@ -6,7 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.RutaAprendizaje;
 import proyectasaber.domain.enums.EstadoInscripcion;
-import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jpa.RutaAprendizajeRepository;
 import proyectasaber.util.LogUtil;
 
@@ -26,14 +25,16 @@ public class RutaAprendizajeService {
     private final RutaAprendizajeRepository repository;
     private final CursoEnRutaService cursoEnRutaService;
     private final CursoVersionService versionService;
-    private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
+    private final InscripcionJpaService inscripcionJpaService;
 
     public RutaAprendizajeService(RutaAprendizajeRepository repository,
                                   CursoEnRutaService cursoEnRutaService,
-                                  CursoVersionService versionService) {
+                                  CursoVersionService versionService,
+                                  InscripcionJpaService inscripcionJpaService) {
         this.repository = repository;
         this.cursoEnRutaService = cursoEnRutaService;
         this.versionService = versionService;
+        this.inscripcionJpaService = inscripcionJpaService;
     }
 
     public RutaAprendizaje buscarPorId(int idRutaAprendizaje) {
@@ -107,7 +108,7 @@ public class RutaAprendizajeService {
                 if (!versiones.isEmpty()) cv = versiones.get(0);
             }
             if (cv != null) {
-                Inscripcion ins = inscripcionDAO.buscarPorAprendizYCursoVersion(
+                Inscripcion ins = inscripcionJpaService.buscarPorAprendizYCursoVersion(
                         idAutodidacta, cv.getIdCursoVersion());
                 if (ins != null && ins.estadoInscripcion == EstadoInscripcion.COMPLETADO) {
                     completados++;
