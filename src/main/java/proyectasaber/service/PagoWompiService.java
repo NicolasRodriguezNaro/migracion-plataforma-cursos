@@ -39,11 +39,14 @@ public class PagoWompiService {
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PagoDAO pagoDAO = new PagoDAO();
     private final PlanSuscripcionService planSuscripcionService;
+    private final ConfiguracionPagosWompiService configuracionPagosWompiService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final FacturaDAO facturaDAO = new FacturaDAO();
 
-    public PagoWompiService(PlanSuscripcionService planSuscripcionService) {
+    public PagoWompiService(PlanSuscripcionService planSuscripcionService,
+                            ConfiguracionPagosWompiService configuracionPagosWompiService) {
         this.planSuscripcionService = planSuscripcionService;
+        this.configuracionPagosWompiService = configuracionPagosWompiService;
     }
 
     /** Resultado JSON: estado HTTP + cuerpo. */
@@ -55,7 +58,7 @@ public class PagoWompiService {
     }
 
     public void recargarConfiguracion() {
-        servicioWompi.recargarConfiguracion();
+        servicioWompi.recargarConfiguracion(configuracionPagosWompiService);
     }
 
     public boolean estaConfigurado() {

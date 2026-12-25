@@ -22,7 +22,6 @@ import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
-import proyectasaber.repository.jdbc.ServicioPagosWompiDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
@@ -48,7 +47,7 @@ public class AdminService {
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionSistemaService configuracionSistemaService;
-    private final ServicioPagosWompiDAO pagoWompiDAO = new ServicioPagosWompiDAO();
+    private final ConfiguracionPagosWompiService configuracionPagosWompiService;
     private final AdministradorDAO administradorDAO = new AdministradorDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
@@ -57,10 +56,12 @@ public class AdminService {
 
     public AdminService(ReporteDesempenoService reporteDesempenoService,
                         ConfiguracionSistemaService configuracionSistemaService,
-                        PlanSuscripcionService planSuscripcionService) {
+                        PlanSuscripcionService planSuscripcionService,
+                        ConfiguracionPagosWompiService configuracionPagosWompiService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
+        this.configuracionPagosWompiService = configuracionPagosWompiService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -198,7 +199,7 @@ public class AdminService {
     }
 
     public String configuracionPagosJson() {
-        ServicioPagosWompi cfg = pagoWompiDAO.buscar();
+        ServicioPagosWompi cfg = configuracionPagosWompiService.buscar();
         if (cfg == null) {
             return "{\"configurada\":false,\"activo\":false}";
         }
@@ -450,7 +451,7 @@ public class AdminService {
 
     public Resultado actualizarConfiguracionPagos(String publicKey, String privateKey,
             String integrity, String events) {
-        ServicioPagosWompi cfg = pagoWompiDAO.buscar();
+        ServicioPagosWompi cfg = configuracionPagosWompiService.buscar();
         if (cfg == null) cfg = ServicioPagosWompi.vacio();
         cfg.proveedorServicioPagosWompi = "WOMPI";
 
@@ -483,7 +484,7 @@ public class AdminService {
 
         cfg.urlBaseServicioPagosWompi = ServicioPagosWompi.urlBaseParaPublicKey(cfg.publicKey);
         cfg.activo = true;
-        boolean ok = pagoWompiDAO.guardar(cfg);
+        boolean ok = configuracionPagosWompiService.guardar(cfg);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Configuracion de Wompi guardada\",\"entorno\":\"" + entorno + "\"}"
                 : "{\"error\":\"No se pudo guardar la configuracion de Wompi\"}");

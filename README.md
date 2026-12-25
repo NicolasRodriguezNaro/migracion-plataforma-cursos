@@ -159,6 +159,9 @@ los recursos sean validos.
     `EvaluacionRepository` con herencia JOINED y `ContextoOral` como bean Spring.
   - Modulos y temas (`modulo`, `tema`): `ModuloService` + `ModuloRepository` y
     `TemaService` + `TemaRepository`.
+  - Configuracion de pagos Wompi (`servicio_pagos_wompi`):
+    `ConfiguracionPagosWompiService` + repositorio (secretos cifrados con
+    `SecretoCifradoConverter`); `ServicioPagosWompi` recarga desde el servicio.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
   perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,

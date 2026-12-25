@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import proyectasaber.repository.jdbc.ServicioPagosWompiDAO;
 
 public class ServicioPagosWompi {
 
@@ -28,22 +27,20 @@ public class ServicioPagosWompi {
     public boolean activo = true;
 
     public ServicioPagosWompi() {
-        recargarConfiguracion();
     }
 
     private ServicioPagosWompi(boolean cargar) {
-        if (cargar) recargarConfiguracion();
     }
 
-    /** Instancia sin cargar de BD (la usa el DAO al mapear filas). */
+    /** Instancia sin cargar de BD (la usa el servicio al mapear filas). */
     public static ServicioPagosWompi vacio() {
         return new ServicioPagosWompi(false);
     }
 
-    /** Recarga las claves desde la BD; se llama al guardar la configuracion. */
-    public final void recargarConfiguracion() {
+    /** Recarga las claves desde la BD; se llama antes de operar con Wompi. */
+    public final void recargarConfiguracion(ConfiguracionPagosWompiService service) {
         try {
-            ServicioPagosWompi cfg = new ServicioPagosWompiDAO().buscar();
+            ServicioPagosWompi cfg = service.buscar();
             if (cfg != null) {
                 this.idServicioPagosWompi = cfg.idServicioPagosWompi;
                 this.proveedorServicioPagosWompi = cfg.proveedorServicioPagosWompi;

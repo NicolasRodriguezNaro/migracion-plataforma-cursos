@@ -119,6 +119,11 @@ public class FinanzasService {
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
     private final ServicioPagosWompi wompi = new ServicioPagosWompi();
+    private final ConfiguracionPagosWompiService configuracionPagosWompiService;
+
+    public FinanzasService(ConfiguracionPagosWompiService configuracionPagosWompiService) {
+        this.configuracionPagosWompiService = configuracionPagosWompiService;
+    }
 
     // ------------------------------------------------------------------
     // Utilidades
@@ -204,7 +209,7 @@ public class FinanzasService {
     }
 
     private void recargarWompi() {
-        wompi.recargarConfiguracion();
+        wompi.recargarConfiguracion(configuracionPagosWompiService);
     }
 
     private void exigirWompiConfigurado() throws ErrorNegocio {
