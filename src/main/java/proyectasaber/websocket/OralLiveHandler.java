@@ -46,15 +46,18 @@ public class OralLiveHandler extends TextWebSocketHandler {
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final TicketOralStore ticketOralStore;
     private final ServicioEvaluacionIA servicioIA;
+    private final ContextoOral contextoOral;
 
     public OralLiveHandler(TicketOralStore ticketOralStore,
                            ConfiguracionEvaluacionIAService configuracionIAService,
                            ConfiguracionSistemaService configuracionSistemaService,
-                           ServicioEvaluacionIA servicioIA) {
+                           ServicioEvaluacionIA servicioIA,
+                           ContextoOral contextoOral) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.servicioIA = servicioIA;
+        this.contextoOral = contextoOral;
     }
 
     /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
@@ -107,7 +110,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
                     ? config.duracionMaximaSegundosConfiguracionEvaluacionIA
                     : (cs.duracionMaximaEvaluacionOralConfiguracionSistema > 0
                         ? cs.duracionMaximaEvaluacionOralConfiguracionSistema : 300);
-            String contexto = ContextoOral.construir(s.idEvaluacionOral);
+            String contexto = contextoOral.construir(s.idEvaluacionOral);
             String instruccion = servicioIA
                     .construirInstruccionSistema(config.getIdConfiguracionEvaluacionIA(), contexto);
             float umbral = s.porcentajeAprobacionAplicadoSesionEvaluacionOral > 0

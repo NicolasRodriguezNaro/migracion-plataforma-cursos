@@ -15,13 +15,13 @@ import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
-import proyectasaber.repository.jdbc.EvaluacionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.TemaDAO;
+import proyectasaber.repository.jpa.EvaluacionRepository;
 import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
 import proyectasaber.util.LogUtil;
 
@@ -48,7 +48,7 @@ public class SesionOralService {
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
-    private final EvaluacionDAO evaluacionDAO = new EvaluacionDAO();
+    private final EvaluacionRepository evaluacionRepository;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final TemaDAO temaDAO = new TemaDAO();
@@ -63,11 +63,13 @@ public class SesionOralService {
                              ConfiguracionEvaluacionIAService configuracionIAService,
                              ConfiguracionSistemaService configuracionSistemaService,
                              ServicioEvaluacionIARepository servicioEvaluacionIARepository,
+                             EvaluacionRepository evaluacionRepository,
                              ServicioEvaluacionIA servicioIA) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
+        this.evaluacionRepository = evaluacionRepository;
         this.servicioIA = servicioIA;
     }
 
@@ -400,7 +402,7 @@ public class SesionOralService {
     // ---------- Auxiliares ----------
 
     private String contextoDeEvaluacion(int evaluacionOralId) {
-        Evaluacion e = evaluacionDAO.buscarPorId(evaluacionOralId);
+        Evaluacion e = evaluacionRepository.findById(evaluacionOralId).orElse(null);
         if (e == null) return "";
         Tema t = temaDAO.buscarPorId(e.idTema);
         Modulo m = t != null ? moduloDAO.buscarPorId(t.idModulo) : null;

@@ -1,21 +1,26 @@
 package proyectasaber.service;
 
+import org.springframework.stereotype.Service;
 import proyectasaber.domain.Evaluacion;
 import proyectasaber.domain.Modulo;
 import proyectasaber.domain.Tema;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
-import proyectasaber.repository.jdbc.EvaluacionDAO;
 import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.TemaDAO;
+import proyectasaber.repository.jpa.EvaluacionRepository;
 
 /** Contexto academico que se envia a Gemini para la entrevista y la calificacion. */
-public final class ContextoOral {
+@Service
+public class ContextoOral {
 
-    private ContextoOral() {
+    private final EvaluacionRepository evaluacionRepository;
+
+    public ContextoOral(EvaluacionRepository evaluacionRepository) {
+        this.evaluacionRepository = evaluacionRepository;
     }
 
-    public static String construir(int evaluacionOralId) {
-        Evaluacion e = new EvaluacionDAO().buscarPorId(evaluacionOralId);
+    public String construir(int evaluacionOralId) {
+        Evaluacion e = evaluacionRepository.findById(evaluacionOralId).orElse(null);
         if (e == null) return "";
         Tema t = new TemaDAO().buscarPorId(e.idTema);
         Modulo m = t != null ? new ModuloDAO().buscarPorId(t.idModulo) : null;

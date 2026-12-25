@@ -19,14 +19,15 @@ import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
-import proyectasaber.repository.jdbc.EvaluacionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.TemaDAO;
+import proyectasaber.repository.jpa.EvaluacionRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntFunction;
 
@@ -38,7 +39,7 @@ import java.util.function.IntFunction;
 @Service
 public class EvaluacionService {
 
-    private final EvaluacionDAO evaluacionDAO = new EvaluacionDAO();
+    private final EvaluacionRepository evaluacionRepository;
     private final PreguntaService preguntaService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
@@ -52,9 +53,11 @@ public class EvaluacionService {
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
     public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService,
-                             PreguntaService preguntaService) {
+                             PreguntaService preguntaService,
+                             EvaluacionRepository evaluacionRepository) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
+        this.evaluacionRepository = evaluacionRepository;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -64,7 +67,7 @@ public class EvaluacionService {
     // ---------- Consultas para el controlador ----------
 
     public Evaluacion buscarEvaluacion(int id) {
-        return evaluacionDAO.buscarPorId(id);
+        return evaluacionRepository.findById(id).orElse(null);
     }
 
     public ResultadoEvaluacion buscarResultado(int id) {
@@ -116,11 +119,11 @@ public class EvaluacionService {
     }
 
     public String evaluacionesPorVersionJson(int versionId) {
-        return listaToJson(evaluacionDAO.buscarPorCursoVersion(versionId));
+        return listaToJson(evaluacionesPorVersion(versionId));
     }
 
     public String evaluacionesPorTemaJson(int temaId) {
-        return listaToJson(evaluacionDAO.buscarPorTema(temaId));
+        return listaToJson(evaluacionRepository.buscarPorTema(temaId));
     }
 
     public String preguntasJson(int evaluacionId, boolean incluirRespuesta) {
@@ -157,7 +160,7 @@ public class EvaluacionService {
     }
 
     public String resultadoResumenJson(ResultadoEvaluacion r) {
-        Evaluacion e = evaluacionDAO.buscarPorId(r.idEvaluacion);
+        Evaluacion e = evaluacionRepository.findById(r.idEvaluacion).orElse(null);
         String tipo = e != null && e.tipo != null ? e.tipo : "";
         String instrucciones = e != null ? e.instruccionesEvaluacion : "";
         int idTema = e != null ? e.idTema : 0;
@@ -181,7 +184,7 @@ public class EvaluacionService {
     public String resultadoDetalleJson(int idResultado) {
         ResultadoEvaluacion r = resultadoDAO.buscarPorId(idResultado);
         if (r == null) return "{\"error\":\"Resultado no encontrado\"}";
-        Evaluacion e = evaluacionDAO.buscarPorId(r.idEvaluacion);
+        Evaluacion e = evaluacionRepository.findById(r.idEvaluacion).orElse(null);
         StringBuilder sb = new StringBuilder(resultadoResumenJson(r));
         sb.setLength(sb.length() - 1);
         sb.append(",\"respuestaTexto\":\"").append(escapeJson(r.respuestaTextoResultadoEvaluacion)).append("\"");
@@ -234,7 +237,7 @@ public class EvaluacionService {
             if (version == null) continue;
             for (Modulo m : moduloDAO.buscarPorCursoVersion(version.getIdCursoVersion())) {
                 for (Tema t : temaDAO.buscarPorModulo(m.getIdModulo())) {
-                    for (Evaluacion e : evaluacionDAO.buscarPorTema(t.getIdTema())) {
+                    for (Evaluacion e : evaluacionRepository.buscarPorTema(t.getIdTema())) {
                         if (!primero) sb.append(",");
                         primero = false;
                         sb.append("{\"id\":").append(e.getIdEvaluacion())
@@ -262,7 +265,7 @@ public class EvaluacionService {
         CursoVersion mejorAprobada = null;
         for (CursoVersion cv : versiones) {
             if (ultima == null || cv.getIdCursoVersion() > ultima.getIdCursoVersion()) ultima = cv;
-            boolean tieneEvaluaciones = !evaluacionDAO.buscarPorCursoVersion(cv.getIdCursoVersion()).isEmpty();
+            boolean tieneEvaluaciones = !evaluacionesPorVersion(cv.getIdCursoVersion()).isEmpty();
             if (!tieneEvaluaciones) continue;
             if (cv.estadoCursoVersion == EstadoCursoVersion.APROBADO) {
                 if (mejorAprobada == null || cv.getIdCursoVersion() > mejorAprobada.getIdCursoVersion()) mejorAprobada = cv;
@@ -347,7 +350,7 @@ public class EvaluacionService {
      */
     public Resultado registrarResultado(int evaluacionId, int inscripcionId,
             IntFunction<String> respuestaDePregunta) {
-        Evaluacion ev = evaluacionDAO.buscarPorId(evaluacionId);
+        Evaluacion ev = evaluacionRepository.findById(evaluacionId).orElse(null);
         if (ev == null) {
             return new Resultado(200, "{\"error\":\"Evaluacion no encontrada\"}");
         }
@@ -470,19 +473,19 @@ public class EvaluacionService {
     // ---------- Evaluaciones ----------
 
     public Resultado actualizarEvaluacion(int id, String instrucciones) {
-        Evaluacion e = evaluacionDAO.buscarPorId(id);
+        Evaluacion e = evaluacionRepository.findById(id).orElse(null);
         if (e == null) {
             return new Resultado(200, "{\"error\":\"Evaluacion no encontrada\"}");
         }
         if (instrucciones != null) e.instruccionesEvaluacion = instrucciones;
-        boolean ok = evaluacionDAO.actualizarEvaluacion(e);
+        boolean ok = actualizarEvaluacionBase(e);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Evaluacion actualizada\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");
     }
 
     public Resultado eliminarEvaluacion(int id) {
-        boolean ok = evaluacionDAO.eliminarEvaluacion(id);
+        boolean ok = eliminarEvaluacionBase(id);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Evaluacion eliminada\"}"
                 : "{\"error\":\"No se pudo eliminar\"}");
@@ -502,10 +505,51 @@ public class EvaluacionService {
         }
         e.instruccionesEvaluacion = instrucciones;
         e.idTema = idTema;
-        boolean ok = evaluacionDAO.crearEvaluacion(e);
+        boolean ok = crearEvaluacionBase(e);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Evaluacion creada\",\"id\":" + e.getIdEvaluacion() + "}"
                 : "{\"error\":\"No se pudo crear\"}");
+    }
+
+    private List<Evaluacion> evaluacionesPorVersion(int idCursoVersion) {
+        List<Integer> ids = evaluacionRepository.buscarIdsPorCursoVersion(idCursoVersion);
+        List<Evaluacion> lista = new ArrayList<>();
+        for (Integer id : ids) {
+            if (id != null) evaluacionRepository.findById(id).ifPresent(lista::add);
+        }
+        return lista;
+    }
+
+    private boolean actualizarEvaluacionBase(Evaluacion e) {
+        try {
+            return evaluacionRepository.actualizarDatosBase(
+                    e.getIdEvaluacion(), e.instruccionesEvaluacion, e.idTema) > 0;
+        } catch (Exception ex) {
+            System.err.println("No se pudo actualizar evaluacion: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private boolean eliminarEvaluacionBase(int id) {
+        try {
+            return evaluacionRepository.eliminarPorId(id) > 0;
+        } catch (Exception ex) {
+            System.err.println("No se pudo eliminar evaluacion: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private boolean crearEvaluacionBase(Evaluacion e) {
+        try {
+            Evaluacion guardada = evaluacionRepository.saveAndFlush(e);
+            if (guardada != null) {
+                e.setIdEvaluacion(guardada.getIdEvaluacion());
+                return true;
+            }
+        } catch (Exception ex) {
+            System.err.println("No se pudo crear evaluacion: " + ex.getMessage());
+        }
+        return false;
     }
 
     private String escapeJson(String s) {

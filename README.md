@@ -155,6 +155,8 @@ los recursos sean validos.
   - Sesiones (`sesion`): `SesionService` + `SesionRepository`
     (token SHA-256; se conservan las operaciones sobre la conexion JDBC en
     transacciones de recuperacion y perfil).
+  - Evaluaciones (`evaluacion`, `evaluacion_escrita`, `evaluacion_oral`):
+    `EvaluacionRepository` con herencia JOINED y `ContextoOral` como bean Spring.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
   perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
