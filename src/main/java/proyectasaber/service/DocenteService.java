@@ -11,7 +11,6 @@ import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoOralPendiente;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 
 import java.sql.Connection;
 import java.util.List;
@@ -27,15 +26,17 @@ public class DocenteService {
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
     public DocenteService(ReporteDesempenoService reporteDesempenoService,
                           CursoJpaService cursoJpaService,
-                          CursoVersionService versionService) {
+                          CursoVersionService versionService,
+                          ResultadoEvaluacionJpaService resultadoJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -95,7 +96,7 @@ public class DocenteService {
     }
 
     public String oralesPendientesJson(int docenteId) {
-        List<ResultadoOralPendiente> pendientes = resultadoDAO.listarOralesPendientes(docenteId);
+        List<ResultadoOralPendiente> pendientes = resultadoJpaService.listarOralesPendientes(docenteId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < pendientes.size(); i++) {
             if (i > 0) sb.append(",");
@@ -184,11 +185,11 @@ public class DocenteService {
     // ---------- Revision de evaluaciones orales ----------
 
     public boolean perteneceADocente(int resultadoId, int docenteId) {
-        return resultadoDAO.perteneceADocente(resultadoId, docenteId);
+        return resultadoJpaService.perteneceADocente(resultadoId, docenteId);
     }
 
     public boolean resolverRevisionOral(int resultadoId, float nota) {
-        return resultadoDAO.resolverRevisionOral(resultadoId, nota);
+        return resultadoJpaService.resolverRevisionOral(resultadoId, nota);
     }
 
     private String escapeJson(String s) {

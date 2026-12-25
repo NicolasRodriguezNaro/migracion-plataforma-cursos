@@ -18,7 +18,6 @@ import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 
@@ -36,7 +35,7 @@ public class EvaluacionService {
 
     private final EvaluacionRepository evaluacionRepository;
     private final PreguntaService preguntaService;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final InscripcionJpaService inscripcionJpaService;
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final CursoJpaService cursoJpaService;
@@ -54,7 +53,8 @@ public class EvaluacionService {
                              TemaService temaService,
                              CursoJpaService cursoJpaService,
                              CursoVersionService cursoVersionService,
-                             InscripcionJpaService inscripcionJpaService) {
+                             InscripcionJpaService inscripcionJpaService,
+                             ResultadoEvaluacionJpaService resultadoJpaService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
@@ -63,6 +63,7 @@ public class EvaluacionService {
         this.cursoJpaService = cursoJpaService;
         this.cursoVersionService = cursoVersionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -76,7 +77,7 @@ public class EvaluacionService {
     }
 
     public ResultadoEvaluacion buscarResultado(int id) {
-        return resultadoDAO.buscarPorId(id);
+        return resultadoJpaService.buscarPorId(id);
     }
 
     public Inscripcion buscarInscripcion(int id) {
@@ -105,11 +106,11 @@ public class EvaluacionService {
     }
 
     public boolean existeResultadoDeEstudiante(int evaluacionId, int estudianteId) {
-        return resultadoDAO.existeResultadoParaEstudiante(evaluacionId, estudianteId);
+        return resultadoJpaService.existeResultadoParaEstudiante(evaluacionId, estudianteId);
     }
 
     public List<ResultadoEvaluacion> resultadosDeAprendiz(int idAprendiz) {
-        return resultadoDAO.buscarPorAprendiz(idAprendiz);
+        return resultadoJpaService.buscarPorAprendiz(idAprendiz);
     }
 
     // ---------- Lecturas (GET) ----------
@@ -187,7 +188,7 @@ public class EvaluacionService {
     }
 
     public String resultadoDetalleJson(int idResultado) {
-        ResultadoEvaluacion r = resultadoDAO.buscarPorId(idResultado);
+        ResultadoEvaluacion r = resultadoJpaService.buscarPorId(idResultado);
         if (r == null) return "{\"error\":\"Resultado no encontrado\"}";
         Evaluacion e = evaluacionRepository.findById(r.idEvaluacion).orElse(null);
         StringBuilder sb = new StringBuilder(resultadoResumenJson(r));
@@ -393,7 +394,7 @@ public class EvaluacionService {
         r.notaResultadoEvaluacion = nota;
         r.respuestaTextoResultadoEvaluacion = detalle.toString();
         r.estadoResultadoEvaluacion = aprobado ? EstadoResultado.APROBADO : EstadoResultado.REPROBADO;
-        boolean ok = resultadoDAO.crearResultadoEvaluacion(r);
+        boolean ok = resultadoJpaService.crearResultadoEvaluacion(r);
 
         // Si el tema quedo aprobado, se marca completado y se recalcula el progreso.
         if (ok && aprobado && ev.idTema > 0) {

@@ -172,10 +172,14 @@ los recursos sean validos.
     `InscripcionJpaService` + `InscripcionRepository` y
     `TemaCompletadoRepository` (clave compuesta; altas idempotentes y triggers
     existentes).
+  - Resultados de evaluacion (`resultado_evaluacion`):
+    `ResultadoEvaluacionJpaService` + `ResultadoEvaluacionRepository`; las
+    variantes con `Connection` conservan la transaccion JDBC de
+    `SesionOralService`.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles, perfiles
   (administrador, docente, estudiante y autodidacta), recursos multimedia,
-  resultados de evaluacion, finanzas/pagos/facturas/suscripciones, resumen
-  global, sesion oral, mensajes de conversacion y recuperacion de contrasena.
+  finanzas/pagos/facturas/suscripciones, resumen global, sesion oral, mensajes
+  de conversacion y recuperacion de contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

@@ -6,7 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
@@ -28,7 +27,7 @@ public class InscripcionService {
     private final CertificadoRepository certificadoRepository;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoJpaService cursoJpaService;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final SesionEvaluacionOralDAO sesionOralDAO = new SesionEvaluacionOralDAO();
 
@@ -36,12 +35,14 @@ public class InscripcionService {
                               CertificadoRepository certificadoRepository,
                               CursoJpaService cursoJpaService,
                               CursoVersionService versionService,
-                              InscripcionJpaService inscripcionJpaService) {
+                              InscripcionJpaService inscripcionJpaService,
+                              ResultadoEvaluacionJpaService resultadoJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.certificadoRepository = certificadoRepository;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -205,7 +206,7 @@ public class InscripcionService {
 
     public Resultado eliminar(int idInscripcion) {
         boolean tieneHistorial = certificadoRepository.findFirstByIdInscripcion(idInscripcion).isPresent()
-                || !resultadoDAO.buscarPorInscripcion(idInscripcion).isEmpty()
+                || !resultadoJpaService.buscarPorInscripcion(idInscripcion).isEmpty()
                 || retroalimentacionRepository.findByIdInscripcion(idInscripcion).isPresent()
                 || !sesionOralDAO.buscarPorInscripcion(idInscripcion).isEmpty();
         if (tieneHistorial) {

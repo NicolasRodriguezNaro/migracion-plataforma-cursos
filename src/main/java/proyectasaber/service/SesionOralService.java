@@ -15,7 +15,6 @@ import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
@@ -45,7 +44,7 @@ public class SesionOralService {
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
     private final EvaluacionRepository evaluacionRepository;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final InscripcionJpaService inscripcionJpaService;
     private final TemaService temaService;
     private final ModuloService moduloService;
@@ -64,7 +63,8 @@ public class SesionOralService {
                              ModuloService moduloService,
                              ServicioEvaluacionIA servicioIA,
                              CursoVersionService versionService,
-                             InscripcionJpaService inscripcionJpaService) {
+                             InscripcionJpaService inscripcionJpaService,
+                             ResultadoEvaluacionJpaService resultadoJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
@@ -75,6 +75,7 @@ public class SesionOralService {
         this.servicioIA = servicioIA;
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -373,7 +374,7 @@ public class SesionOralService {
                 if (!sesionDAO.finalizarSesionEvaluacionOral(conn, sesionId, nota, justificacion)) {
                     throw new SQLException("No se pudo finalizar la sesion");
                 }
-                if (!resultadoDAO.crearResultadoEvaluacion(conn, r)) {
+                if (!resultadoJpaService.crearResultadoEvaluacion(conn, r)) {
                     throw new SQLException("No se pudo guardar el resultado");
                 }
                 conn.commit();
@@ -462,7 +463,7 @@ public class SesionOralService {
 
     /** Respuesta idempotente. Si falta el resultado, lo repara desde la sesion. */
     private String respuestaExistente(SesionEvaluacionOral s) {
-        ResultadoEvaluacion r = resultadoDAO.buscarPorEvaluacionEInscripcion(
+        ResultadoEvaluacion r = resultadoJpaService.buscarPorEvaluacionEInscripcion(
                 s.idEvaluacionOral, s.idInscripcion);
         if (r == null) {
             try (Connection conn = Conexion.getConnection()) {
@@ -471,7 +472,7 @@ public class SesionOralService {
                     SesionEvaluacionOral bloqueada = sesionDAO.buscarPorIdParaActualizar(
                             conn, s.getIdSesionEvaluacionOral());
                     if (bloqueada == null) throw new SQLException("Sesion no encontrada");
-                    r = resultadoDAO.buscarPorEvaluacionEInscripcion(
+                    r = resultadoJpaService.buscarPorEvaluacionEInscripcion(
                             conn, bloqueada.idEvaluacionOral, bloqueada.idInscripcion);
                     if (r == null) {
                         List<MensajeConversacion> mensajes = mensajeDAO
@@ -487,7 +488,7 @@ public class SesionOralService {
                                     ? EstadoResultado.APROBADO : EstadoResultado.REPROBADO);
                         r.idEvaluacion = bloqueada.idEvaluacionOral;
                         r.idInscripcion = bloqueada.idInscripcion;
-                        if (!resultadoDAO.crearResultadoEvaluacion(conn, r)) {
+                        if (!resultadoJpaService.crearResultadoEvaluacion(conn, r)) {
                             throw new SQLException("No se pudo reparar el resultado");
                         }
                     }

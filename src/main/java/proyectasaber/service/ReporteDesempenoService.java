@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoEvaluacion;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jpa.ReporteDesempenoRepository;
 
 import java.time.LocalDate;
@@ -23,12 +22,14 @@ public class ReporteDesempenoService {
 
     private final ReporteDesempenoRepository repository;
     private final InscripcionJpaService inscripcionJpaService;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
 
     public ReporteDesempenoService(ReporteDesempenoRepository repository,
-                                   InscripcionJpaService inscripcionJpaService) {
+                                   InscripcionJpaService inscripcionJpaService,
+                                   ResultadoEvaluacionJpaService resultadoJpaService) {
         this.repository = repository;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     public ReporteDesempeno buscarPorId(int idReporteDesempeno) {
@@ -56,7 +57,7 @@ public class ReporteDesempenoService {
         int total = 0;
         for (Inscripcion ins : inscripciones) {
             List<ResultadoEvaluacion> resultados =
-                    resultadoDAO.buscarPorInscripcion(ins.getIdInscripcion());
+                    resultadoJpaService.buscarPorInscripcion(ins.getIdInscripcion());
             for (ResultadoEvaluacion res : resultados) {
                 suma += res.notaResultadoEvaluacion;
                 total++;

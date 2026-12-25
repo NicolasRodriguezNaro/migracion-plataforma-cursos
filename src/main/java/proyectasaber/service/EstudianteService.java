@@ -11,7 +11,6 @@ import proyectasaber.domain.ResultadoEvaluacion;
 import proyectasaber.domain.RetroalimentacionCurso;
 import proyectasaber.domain.Usuario;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
@@ -31,7 +30,7 @@ public class EstudianteService {
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final CursoVersionService cursoVersionService;
     private final InscripcionJpaService inscripcionJpaService;
-    private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
+    private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
     private final ServicioEvaluacionIA servicioIA;
@@ -40,12 +39,14 @@ public class EstudianteService {
                              ServicioEvaluacionIARepository servicioEvaluacionIARepository,
                              ServicioEvaluacionIA servicioIA,
                              CursoVersionService cursoVersionService,
-                             InscripcionJpaService inscripcionJpaService) {
+                             InscripcionJpaService inscripcionJpaService,
+                             ResultadoEvaluacionJpaService resultadoJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
         this.servicioIA = servicioIA;
         this.cursoVersionService = cursoVersionService;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.resultadoJpaService = resultadoJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -143,7 +144,7 @@ public class EstudianteService {
             return "{\"error\":\"Inscripcion no encontrada\"}";
         }
 
-        List<ResultadoEvaluacion> resultados = resultadoDAO.buscarPorInscripcion(inscripcionId);
+        List<ResultadoEvaluacion> resultados = resultadoJpaService.buscarPorInscripcion(inscripcionId);
         List<Float> notas = new ArrayList<>();
         for (ResultadoEvaluacion r : resultados) {
             notas.add(r.notaResultadoEvaluacion);
