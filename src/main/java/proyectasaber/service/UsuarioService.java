@@ -23,7 +23,6 @@ import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.IntentoLoginDAO;
 import proyectasaber.repository.jdbc.LimiteAccionDAO;
 import proyectasaber.repository.jdbc.RolDAO;
-import proyectasaber.repository.jdbc.SesionDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.util.LogUtil;
@@ -50,13 +49,15 @@ public class UsuarioService {
     private static final Logger LOG = Logger.getLogger(UsuarioService.class.getName());
 
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
-    private final SesionDAO sesionDAO = new SesionDAO();
+    private final SesionService sesionService;
     private final IntentoLoginDAO intentoLoginDAO = new IntentoLoginDAO();
     private final RolDAO rolDAO = new RolDAO();
     private final PlanSuscripcionService planSuscripcionService;
 
-    public UsuarioService(PlanSuscripcionService planSuscripcionService) {
+    public UsuarioService(PlanSuscripcionService planSuscripcionService,
+                          SesionService sesionService) {
         this.planSuscripcionService = planSuscripcionService;
+        this.sesionService = sesionService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -199,14 +200,14 @@ public class UsuarioService {
                             null, null);
                 }
             }
-            sesionDAO.eliminarExpiradas();
+            sesionService.eliminarExpiradas();
             Sesion s = new Sesion();
             s.tokenSesion = TokenUtil.generarToken();
             s.fechaInicioSesion = new Date();
             s.fechaExpiracionSesion = new Date(System.currentTimeMillis() + 86400000L);
             s.idUsuario = u.getIdUsuario();
             // No se emite cookie si la sesion no quedo persistida en MySQL.
-            if (!sesionDAO.crearSesion(s)) {
+            if (!sesionService.crearSesion(s)) {
                 return new ResultadoLogin(503,
                         "{\"error\":\"No se pudo iniciar la sesion. Intenta de nuevo.\"}", null, null);
             }
@@ -239,8 +240,8 @@ public class UsuarioService {
     /** Revoca la sesion asociada al token, si existe. */
     public void cerrarSesion(String token) {
         if (token != null && !token.trim().isEmpty()) {
-            Sesion s = sesionDAO.buscarPorToken(token.trim());
-            if (s != null) sesionDAO.eliminarSesion(s.getIdSesion());
+            Sesion s = sesionService.buscarPorToken(token.trim());
+            if (s != null) sesionService.eliminarSesion(s.getIdSesion());
         }
     }
 

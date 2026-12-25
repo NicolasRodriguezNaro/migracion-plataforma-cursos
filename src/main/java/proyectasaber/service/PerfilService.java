@@ -1,6 +1,7 @@
 package proyectasaber.service;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Date;
 import proyectasaber.domain.Administrador;
@@ -11,7 +12,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.repository.jdbc.AdministradorDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
-import proyectasaber.repository.jdbc.SesionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
 /**
@@ -119,10 +119,21 @@ public final class PerfilService {
 
         if (contrasenaCambiada) {
             // JAVA-04: misma conexion/transaccion que el cambio de clave.
-            new SesionDAO().eliminarPorUsuarioExcepto(conn, u.getIdUsuario(),
-                    idSesionActual);
+            eliminarSesionesExcepto(conn, u.getIdUsuario(), idSesionActual);
         }
         return res;
+    }
+
+    private static void eliminarSesionesExcepto(Connection conn, int idUsuario,
+            int idSesionActual) throws SQLException {
+        String sql = idSesionActual > 0
+                ? "DELETE FROM sesion WHERE id_usuario = ? AND id_sesion <> ?"
+                : "DELETE FROM sesion WHERE id_usuario = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idUsuario);
+            if (idSesionActual > 0) ps.setInt(2, idSesionActual);
+            ps.executeUpdate();
+        }
     }
 
     public static boolean emailValido(String email) {

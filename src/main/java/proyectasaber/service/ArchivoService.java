@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 import proyectasaber.domain.FirmaUrlUtil;
 import proyectasaber.domain.Sesion;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.SesionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 
 import java.io.File;
@@ -19,12 +18,13 @@ import java.io.File;
 @Service
 public class ArchivoService {
 
-    private final SesionDAO sesionDAO = new SesionDAO();
+    private final SesionService sesionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final AlmacenamientoService almacenamiento;
 
-    public ArchivoService(AlmacenamientoService almacenamiento) {
+    public ArchivoService(AlmacenamientoService almacenamiento, SesionService sesionService) {
         this.almacenamiento = almacenamiento;
+        this.sesionService = sesionService;
     }
 
     /** Resultado: 200 con archivo, o el estado HTTP de rechazo. */
@@ -43,7 +43,7 @@ public class ArchivoService {
         if (tokenArchivo == null || tokenArchivo.trim().isEmpty()) {
             return new Resultado(401, null);
         }
-        Sesion sesion = sesionDAO.buscarPorToken(tokenArchivo.trim());
+        Sesion sesion = sesionService.buscarPorToken(tokenArchivo.trim());
         if (sesion == null || sesion.fechaExpiracionSesion == null
                 || sesion.fechaExpiracionSesion.before(new java.util.Date())
                 || sesion.idUsuario != uid) {

@@ -152,7 +152,10 @@ los recursos sean validos.
   - Rutas de aprendizaje (`ruta_aprendizaje`, `curso_en_ruta`):
     `RutaAprendizajeService`, `CursoEnRutaService` y sus repositorios
     (altas y reordenamientos transaccionales con clave unica).
-- Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones (incluido el
+  - Sesiones (`sesion`): `SesionService` + `SesionRepository`
+    (token SHA-256; se conservan las operaciones sobre la conexion JDBC en
+    transacciones de recuperacion y perfil).
+- Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
   perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
   configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.

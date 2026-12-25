@@ -7,7 +7,6 @@ import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.TokenUtil;
 import proyectasaber.repository.jdbc.LimiteAccionDAO;
 import proyectasaber.repository.jdbc.RecuperacionContrasenaDAO;
-import proyectasaber.repository.jdbc.SesionDAO;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -43,7 +42,11 @@ public class RecuperacionService {
 
     private final RecuperacionContrasenaDAO recuperacionDAO =
             new RecuperacionContrasenaDAO();
-    private final SesionDAO sesionDAO = new SesionDAO();
+    private final SesionService sesionService;
+
+    public RecuperacionService(SesionService sesionService) {
+        this.sesionService = sesionService;
+    }
 
     /** Resultado generico de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -216,7 +219,7 @@ public class RecuperacionService {
                 }
                 // Cerrar todas las sesiones del usuario, incluida cualquiera
                 // abierta antes de la recuperacion.
-                sesionDAO.eliminarPorUsuarioExcepto(conn, datos.idUsuario, 0);
+                sesionService.eliminarPorUsuarioExcepto(conn, datos.idUsuario, 0);
                 conn.commit();
                 return okMensaje("Contrasena actualizada. Ya puedes iniciar sesion.");
             } catch (Exception e) {

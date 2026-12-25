@@ -12,8 +12,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import proyectasaber.repository.jdbc.RolDAO;
-import proyectasaber.repository.jdbc.SesionDAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
+import proyectasaber.service.SesionService;
 
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -41,9 +41,13 @@ public class AuthFilter extends OncePerRequestFilter {
     public static final String ATTR_PERMISOS = "usuarioPermisos";
     public static final String ATTR_SESION_ID = "sesionId";
 
-    private final SesionDAO sesionDAO = new SesionDAO();
+    private final SesionService sesionService;
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
     private final RolDAO rolDAO = new RolDAO();
+
+    public AuthFilter(SesionService sesionService) {
+        this.sesionService = sesionService;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
@@ -96,7 +100,7 @@ public class AuthFilter extends OncePerRequestFilter {
                 && tokenCookie != null && !tokenCookie.isEmpty();
 
         Sesion sesion = (token == null || token.trim().isEmpty())
-                ? null : sesionDAO.buscarPorToken(token.trim());
+                ? null : sesionService.buscarPorToken(token.trim());
         if (sesion == null || sesion.fechaExpiracionSesion == null
                 || sesion.fechaExpiracionSesion.before(new Date())) {
             SesionCookie.limpiar(req, res);
