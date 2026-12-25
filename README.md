@@ -129,5 +129,19 @@ los recursos sean validos.
   (`solicitar`, `verificarCodigo`, `restablecer`) con las mismas respuestas,
   limites, ticket de un solo uso y revocacion de sesiones del servlet original.
 - El proyecto original `Web-Cursos` no fue modificado.
-- Pendiente opcional: convertir por modulos los repositorios JDBC a Spring Data JPA
-  (la estructura por capas `controller/service/repository/domain` ya esta creada).
+
+### Migracion a Spring Data JPA (rama `feat/jpa`)
+
+- Infraestructura JPA: `spring-boot-starter-data-jpa`, `ddl-auto=none`,
+  `open-in-view=false` y zona UTC, compartiendo el mismo DataSource HikariCP.
+- Modulos migrados a entidades + repositorios Spring Data JPA (mismos endpoints
+  y mismas respuestas JSON que la version JDBC):
+  - Contenido (`centro_ayuda`): `ContenidoAyudaInitializer` + `ContenidoAyudaRepository`.
+  - Retroalimentacion de curso (`retroalimentacion_curso`): `RetroalimentacionCursoRepository`.
+  - Reportes de desempeno (`reporte_desempeno`): `ReporteDesempenoService` + `ReporteDesempenoRepository`.
+- Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones, cursos,
+  inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
+  configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.
+- Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
+  comparacion de respuestas contra la version JDBC.
+- `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

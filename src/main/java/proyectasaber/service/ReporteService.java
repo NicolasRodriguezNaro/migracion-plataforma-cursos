@@ -4,7 +4,6 @@ import org.springframework.stereotype.Service;
 import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
-import proyectasaber.repository.jdbc.ReporteDesempenoDAO;
 
 import java.util.List;
 
@@ -14,8 +13,12 @@ import java.util.List;
 @Service
 public class ReporteService {
 
-    private final ReporteDesempenoDAO reporteDAO = new ReporteDesempenoDAO();
+    private final ReporteDesempenoService reporteDesempenoService;
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
+
+    public ReporteService(ReporteDesempenoService reporteDesempenoService) {
+        this.reporteDesempenoService = reporteDesempenoService;
+    }
 
     public List<CursoVersion> versionesAprobadas() {
         return versionDAO.listarAprobadas();
@@ -26,7 +29,7 @@ public class ReporteService {
     }
 
     public List<ReporteDesempeno> reportesPorVersion(int idCursoVersion) {
-        return reporteDAO.buscarPorCursoVersion(idCursoVersion);
+        return reporteDesempenoService.buscarPorCursoVersion(idCursoVersion);
     }
 
     public String reporteJson(ReporteDesempeno r) {
@@ -38,7 +41,7 @@ public class ReporteService {
     }
 
     public String generarJson(int cursoVersionId) {
-        ReporteDesempeno reporte = reporteDAO.generarReporteDesempeno(cursoVersionId);
+        ReporteDesempeno reporte = reporteDesempenoService.generarYGuardar(cursoVersionId);
         return reporte != null
                 ? "{\"mensaje\":\"Reporte generado\",\"id\":" + reporte.getIdReporteDesempeno() + "}"
                 : "{\"error\":\"No se pudo generar\"}";

@@ -23,7 +23,6 @@ import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.PlanSuscripcionDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
-import proyectasaber.repository.jdbc.ReporteDesempenoDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.ServicioPagosWompiDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
@@ -47,7 +46,7 @@ public class AdminService {
 
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
-    private final ReporteDesempenoDAO reporteDAO = new ReporteDesempenoDAO();
+    private final ReporteDesempenoService reporteDesempenoService;
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PlanSuscripcionDAO planDAO = new PlanSuscripcionDAO();
     private final ConfiguracionSistemaDAO configuracionDAO = new ConfiguracionSistemaDAO();
@@ -57,6 +56,10 @@ public class AdminService {
     private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
     private final DocenteDAO docenteDAO = new DocenteDAO();
     private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
+
+    public AdminService(ReporteDesempenoService reporteDesempenoService) {
+        this.reporteDesempenoService = reporteDesempenoService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -120,7 +123,7 @@ public class AdminService {
     }
 
     public String resumenReporteJson(int id) {
-        String resumen = reporteDAO.obtenerResumenReporteDesempeno(id);
+        String resumen = reporteDesempenoService.obtenerResumen(id);
         return "{\"resumen\":\"" + escapeJson(resumen) + "\"}";
     }
 
@@ -281,10 +284,10 @@ public class AdminService {
     // ---------- Reportes ----------
 
     public Resultado generarReporte(int cursoVersionId, String periodo) {
-        ReporteDesempeno reporte = reporteDAO.generarReporteDesempeno(cursoVersionId);
+        ReporteDesempeno reporte = reporteDesempenoService.generarYGuardar(cursoVersionId);
         if (reporte != null && periodo != null && !periodo.trim().isEmpty()) {
             reporte.periodoReporteDesempeno = periodo;
-            reporteDAO.actualizarReporteDesempeno(reporte);
+            reporteDesempenoService.actualizar(reporte);
         }
         return new Resultado(200, reporte != null
                 ? "{\"mensaje\":\"Reporte generado\",\"id\":" + reporte.getIdReporteDesempeno() + "}"
@@ -292,7 +295,7 @@ public class AdminService {
     }
 
     public Resultado eliminarReporte(int id) {
-        boolean ok = reporteDAO.eliminarReporteDesempeno(id);
+        boolean ok = reporteDesempenoService.eliminar(id);
         return new Resultado(200, ok ? "{\"mensaje\":\"Reporte eliminado\"}" : "{\"error\":\"No se pudo eliminar\"}");
     }
 
@@ -582,7 +585,7 @@ public class AdminService {
     private List<ReporteDesempeno> listarTodosReportes() {
         List<ReporteDesempeno> lista = new ArrayList<>();
         for (CursoVersion cv : versionDAO.listarAprobadas()) {
-            lista.addAll(reporteDAO.buscarPorCursoVersion(cv.getIdCursoVersion()));
+            lista.addAll(reporteDesempenoService.buscarPorCursoVersion(cv.getIdCursoVersion()));
         }
         return lista;
     }

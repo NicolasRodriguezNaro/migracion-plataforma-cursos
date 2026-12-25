@@ -13,7 +13,6 @@ import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.ReporteDesempenoDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 
 import java.sql.Connection;
@@ -29,9 +28,13 @@ public class DocenteService {
     private final DocenteDAO docenteDAO = new DocenteDAO();
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
-    private final ReporteDesempenoDAO reporteDAO = new ReporteDesempenoDAO();
+    private final ReporteDesempenoService reporteDesempenoService;
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
+
+    public DocenteService(ReporteDesempenoService reporteDesempenoService) {
+        this.reporteDesempenoService = reporteDesempenoService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -64,7 +67,7 @@ public class DocenteService {
         boolean primero = true;
         for (Curso c : cursoDAO.listarPorDocente(docenteId)) {
             for (CursoVersion cv : versionDAO.buscarPorCurso(c.getIdCurso())) {
-                for (ReporteDesempeno r : reporteDAO.buscarPorCursoVersion(cv.getIdCursoVersion())) {
+                for (ReporteDesempeno r : reporteDesempenoService.buscarPorCursoVersion(cv.getIdCursoVersion())) {
                     if (!primero) sb.append(",");
                     sb.append("{\"id\":").append(r.getIdReporteDesempeno())
                       .append(",\"periodo\":\"").append(escapeJson(r.periodoReporteDesempeno)).append("\"")
@@ -86,7 +89,7 @@ public class DocenteService {
     }
 
     public String resumenReporteJson(int id) {
-        return "{\"resumen\":\"" + escapeJson(reporteDAO.obtenerResumenReporteDesempeno(id)) + "\"}";
+        return "{\"resumen\":\"" + escapeJson(reporteDesempenoService.obtenerResumen(id)) + "\"}";
     }
 
     public String oralesPendientesJson(int docenteId) {
