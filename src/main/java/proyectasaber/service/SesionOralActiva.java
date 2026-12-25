@@ -26,10 +26,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import proyectasaber.util.LogUtil;
-import proyectasaber.domain.ConfiguracionSistema;
 import proyectasaber.domain.MensajeConversacion;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.util.ErrorUtil;
 
@@ -60,6 +58,7 @@ public final class SesionOralActiva {
     private final String voz;
     private final int duracionMax;
     private final String instruccion;
+    private final String apiKeyIA;
     private final float umbral;
     private final long inicio;
     private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
@@ -84,7 +83,7 @@ public final class SesionOralActiva {
 
     public SesionOralActiva(int idSesion, int idUsuario, int idEvaluacionOral, int idInscripcion,
             int configuracionId, String modelo, String voz, int duracionMax, String instruccion, float umbral,
-            long inicio) {
+            long inicio, String apiKeyIA) {
         this.idSesion = idSesion;
         this.idUsuario = idUsuario;
         this.idEvaluacionOral = idEvaluacionOral;
@@ -94,6 +93,7 @@ public final class SesionOralActiva {
         this.voz = voz;
         this.duracionMax = duracionMax;
         this.instruccion = instruccion;
+        this.apiKeyIA = apiKeyIA;
         this.umbral = umbral;
         this.inicio = inicio > 0 ? inicio : System.currentTimeMillis();
     }
@@ -183,8 +183,7 @@ public final class SesionOralActiva {
     }
 
     public synchronized void conectarGemini() throws Exception {
-        ConfiguracionSistema cs = new ConfiguracionSistemaDAO().buscar();
-        String apiKey = cs != null ? cs.apiKeyIAConfiguracionSistema : null;
+        String apiKey = apiKeyIA;
         if (apiKey == null || apiKey.trim().isEmpty()) {
             throw new IllegalStateException("API key de IA no configurada");
         }

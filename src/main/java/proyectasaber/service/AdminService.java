@@ -17,7 +17,6 @@ import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
 import proyectasaber.repository.jdbc.AdministradorDAO;
-import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
@@ -49,7 +48,7 @@ public class AdminService {
     private final ReporteDesempenoService reporteDesempenoService;
     private final SuscripcionDAO suscripcionDAO = new SuscripcionDAO();
     private final PlanSuscripcionDAO planDAO = new PlanSuscripcionDAO();
-    private final ConfiguracionSistemaDAO configuracionDAO = new ConfiguracionSistemaDAO();
+    private final ConfiguracionSistemaService configuracionSistemaService;
     private final ServicioPagosWompiDAO pagoWompiDAO = new ServicioPagosWompiDAO();
     private final AdministradorDAO administradorDAO = new AdministradorDAO();
     private final UsuarioDAO usuarioDAO = new UsuarioDAO();
@@ -57,8 +56,10 @@ public class AdminService {
     private final DocenteDAO docenteDAO = new DocenteDAO();
     private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
 
-    public AdminService(ReporteDesempenoService reporteDesempenoService) {
+    public AdminService(ReporteDesempenoService reporteDesempenoService,
+                        ConfiguracionSistemaService configuracionSistemaService) {
         this.reporteDesempenoService = reporteDesempenoService;
+        this.configuracionSistemaService = configuracionSistemaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -179,7 +180,7 @@ public class AdminService {
     }
 
     public String configuracionSistemaJson() {
-        ConfiguracionSistema c = configuracionDAO.buscar();
+        ConfiguracionSistema c = configuracionSistemaService.buscar();
         if (c == null) {
             return "{\"error\":\"No hay configuracion\"}";
         }
@@ -192,7 +193,7 @@ public class AdminService {
             + ",\"apiKeyIAConfigurada\":" + keyConfigurada
             + ",\"umbralPorDefecto\":" + c.umbralAprobacionPorDefectoConfiguracionSistema
             + ",\"duracionMaximaOral\":" + c.duracionMaximaEvaluacionOralConfiguracionSistema
-            + ",\"valida\":" + configuracionDAO.validarConfiguracionSistema(c.getIdConfiguracionSistema()) + "}";
+            + ",\"valida\":" + configuracionSistemaService.validarConfiguracionSistema(c.getIdConfiguracionSistema()) + "}";
     }
 
     public String configuracionPagosJson() {
@@ -421,7 +422,7 @@ public class AdminService {
 
     public Resultado actualizarConfiguracionSistema(String proveedorIA, String modeloIA, String apiKeyIA,
             String umbralPorDefecto, String duracionMaximaOral) {
-        ConfiguracionSistema c = configuracionDAO.buscar();
+        ConfiguracionSistema c = configuracionSistemaService.buscar();
         if (c == null) {
             c = new ConfiguracionSistema();
         }
@@ -439,9 +440,9 @@ public class AdminService {
 
         boolean ok;
         if (c.getIdConfiguracionSistema() > 0) {
-            ok = configuracionDAO.actualizarConfiguracionSistema(c);
+            ok = configuracionSistemaService.actualizarConfiguracionSistema(c);
         } else {
-            ok = configuracionDAO.crearConfiguracionSistema(c);
+            ok = configuracionSistemaService.crearConfiguracionSistema(c);
         }
         return new Resultado(200, ok ? "{\"mensaje\":\"Configuracion actualizada\"}" : "{\"error\":\"No se pudo actualizar\"}");
     }

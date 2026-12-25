@@ -14,9 +14,9 @@ import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
-import proyectasaber.repository.jdbc.ServicioEvaluacionIADAO;
 import proyectasaber.repository.jdbc.UsuarioDAO;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
+import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
 
 import java.sql.Connection;
 import java.util.ArrayList;
@@ -35,11 +35,15 @@ public class EstudianteService {
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
-    private final ServicioEvaluacionIADAO servicioIADAO = new ServicioEvaluacionIADAO();
-    private final ServicioEvaluacionIA servicioIA = new ServicioEvaluacionIA();
+    private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
+    private final ServicioEvaluacionIA servicioIA;
 
-    public EstudianteService(RetroalimentacionCursoRepository retroalimentacionRepository) {
+    public EstudianteService(RetroalimentacionCursoRepository retroalimentacionRepository,
+                             ServicioEvaluacionIARepository servicioEvaluacionIARepository,
+                             ServicioEvaluacionIA servicioIA) {
         this.retroalimentacionRepository = retroalimentacionRepository;
+        this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
+        this.servicioIA = servicioIA;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -143,7 +147,7 @@ public class EstudianteService {
             notas.add(r.notaResultadoEvaluacion);
         }
 
-        List<Integer> servicios = servicioIADAO.listarTodos();
+        List<Integer> servicios = servicioEvaluacionIARepository.listarIds();
 
         // Contexto del curso y del estudiante para la retroalimentacion con IA.
         String contexto = "";

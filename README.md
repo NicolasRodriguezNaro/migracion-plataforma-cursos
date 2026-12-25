@@ -141,6 +141,10 @@ los recursos sean validos.
   - Reportes de desempeno (`reporte_desempeno`): `ReporteDesempenoService` + `ReporteDesempenoRepository`.
   - Tickets de evaluacion oral (`ticket_oral`): `TicketOralStore` como bean Spring + `TicketOralRepository`.
   - Certificados (`certificado`): `CertificadoService` + `CertificadoRepository`.
+  - Configuracion del sistema/IA (`configuracion_sistema`, `configuracion_evaluacion_ia`,
+    `servicio_evaluacion_ia`): `ConfiguracionSistemaService` (con `ApiKeyIAConverter`),
+    `ConfiguracionEvaluacionIAService`, `ServicioEvaluacionIARepository` y
+    `ServicioEvaluacionIA` como bean Spring.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles/sesiones, cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
   configuracion del sistema/IA, autodidacta, recuperacion y sesion oral.

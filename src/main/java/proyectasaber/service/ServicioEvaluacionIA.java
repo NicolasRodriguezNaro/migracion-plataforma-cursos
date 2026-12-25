@@ -11,14 +11,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import proyectasaber.domain.ConfiguracionEvaluacionIA;
 import proyectasaber.domain.ConfiguracionSistema;
-import proyectasaber.repository.jdbc.ConfiguracionEvaluacionIADAO;
-import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
+import org.springframework.stereotype.Service;
 
+@Service
 public class ServicioEvaluacionIA {
 
     private int idServicioEvaluacionIA;
-    public ConfiguracionEvaluacionIADAO configuracionDAO = new ConfiguracionEvaluacionIADAO();
-    public ConfiguracionSistemaDAO configuracionSistemaDAO = new ConfiguracionSistemaDAO();
+    private final ConfiguracionEvaluacionIAService configuracionService;
+    private final ConfiguracionSistemaService configuracionSistemaService;
+
+    public ServicioEvaluacionIA(ConfiguracionEvaluacionIAService configuracionService,
+                                ConfiguracionSistemaService configuracionSistemaService) {
+        this.configuracionService = configuracionService;
+        this.configuracionSistemaService = configuracionSistemaService;
+    }
 
     private static final String GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
     // Modelo Live por defecto para la conversacion de voz a voz.
@@ -37,8 +43,6 @@ public class ServicioEvaluacionIA {
         Pattern.compile("(?i)\\b(no eval[uú]es|no califiques|ignora la evaluacion|ignore the evaluation)\\b")
     };
 
-    public ServicioEvaluacionIA() {}
-
     public static boolean esModeloLive(String modelo) {
         return modelo != null && modelo.toLowerCase().contains("live");
     }
@@ -47,12 +51,12 @@ public class ServicioEvaluacionIA {
     public void setIdServicioEvaluacionIA(int idServicioEvaluacionIA) { this.idServicioEvaluacionIA = idServicioEvaluacionIA; }
 
     public ConfiguracionSistema obtenerConfiguracionSistema() {
-        return configuracionSistemaDAO.buscar();
+        return configuracionSistemaService.buscar();
     }
 
     // Instruccion de sistema para la sesion Live (rol + contexto del curso + configuracion del docente).
     public String construirInstruccionSistema(int configuracionEvaluacionIAId, String contextoCursoVersion) {
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorId(configuracionEvaluacionIAId);
+        ConfiguracionEvaluacionIA config = configuracionService.buscarPorId(configuracionEvaluacionIAId);
         StringBuilder sb = new StringBuilder();
         sb.append("Eres un evaluador oral por voz de la plataforma ProyectaSaber. Mantienes una entrevista en espanol, ")
           .append("breve y conversacional, sobre el tema del curso. Haz una pregunta a la vez, escucha la respuesta y repregunta ")
@@ -81,7 +85,7 @@ public class ServicioEvaluacionIA {
     }
 
     public String generarPreguntaServicioEvaluacionIA(int configuracionEvaluacionIAId, String contextoCursoVersion) {
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorId(configuracionEvaluacionIAId);
+        ConfiguracionEvaluacionIA config = configuracionService.buscarPorId(configuracionEvaluacionIAId);
         if (config != null && esTexto(config.promptComportamientoConfiguracionEvaluacionIA)) {
             return config.promptComportamientoConfiguracionEvaluacionIA.trim();
         }
@@ -90,11 +94,11 @@ public class ServicioEvaluacionIA {
 
     // Califica la transcripcion de la entrevista con Gemini (generateContent) y devuelve nota + justificacion.
     public ResultadoIA calificarConGemini(String transcripcion, int configuracionEvaluacionIAId, String contextoCursoVersion) {
-        ConfiguracionSistema cs = configuracionSistemaDAO.buscar();
+        ConfiguracionSistema cs = configuracionSistemaService.buscar();
         if (cs == null || !esTexto(cs.apiKeyIAConfiguracionSistema)) {
             return null;
         }
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorId(configuracionEvaluacionIAId);
+        ConfiguracionEvaluacionIA config = configuracionService.buscarPorId(configuracionEvaluacionIAId);
         String criterio = config != null ? config.criterioCalificacionConfiguracionEvaluacionIA : null;
 
         String transcripcionSegura = recortar(transcripcion != null ? transcripcion : "", 30000);
@@ -207,7 +211,7 @@ public class ServicioEvaluacionIA {
      * Devuelve null si no hay API key o si la IA falla (el llamador usa el respaldo).
      */
     public RetroalimentacionIA generarRetroalimentacionCursoIA(String contextoCurso, List<Float> notas) {
-        ConfiguracionSistema cs = configuracionSistemaDAO.buscar();
+        ConfiguracionSistema cs = configuracionSistemaService.buscar();
         if (cs == null || !esTexto(cs.apiKeyIAConfiguracionSistema)) return null;
         if (notas == null || notas.isEmpty()) return null;
 

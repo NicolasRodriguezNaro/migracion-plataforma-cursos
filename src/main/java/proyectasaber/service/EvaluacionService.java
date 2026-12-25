@@ -17,7 +17,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.ConfiguracionEvaluacionIADAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.EvaluacionDAO;
@@ -44,7 +43,7 @@ public class EvaluacionService {
     private final PreguntaDAO preguntaDAO = new PreguntaDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
-    private final ConfiguracionEvaluacionIADAO configuracionIADAO = new ConfiguracionEvaluacionIADAO();
+    private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
     private final ModuloDAO moduloDAO = new ModuloDAO();
@@ -52,6 +51,10 @@ public class EvaluacionService {
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
     private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
+
+    public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService) {
+        this.configuracionIAService = configuracionIAService;
+    }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
     public record Resultado(int status, String json) {
@@ -72,11 +75,11 @@ public class EvaluacionService {
     }
 
     public ConfiguracionEvaluacionIA buscarConfigIA(int id) {
-        return configuracionIADAO.buscarPorId(id);
+        return configuracionIAService.buscarPorId(id);
     }
 
     public int evaluacionOralDeConfigIA(int idConfiguracion) {
-        ConfiguracionEvaluacionIA existente = configuracionIADAO.buscarPorId(idConfiguracion);
+        ConfiguracionEvaluacionIA existente = configuracionIAService.buscarPorId(idConfiguracion);
         return existente != null ? existente.idEvaluacionOral : 0;
     }
 
@@ -103,12 +106,12 @@ public class EvaluacionService {
     // ---------- Lecturas (GET) ----------
 
     public String configuracionIAJson(int evaluacionOralId) {
-        ConfiguracionEvaluacionIA c = configuracionIADAO.buscarPorEvaluacionOral(evaluacionOralId);
+        ConfiguracionEvaluacionIA c = configuracionIAService.buscarPorEvaluacionOral(evaluacionOralId);
         return c != null ? toJsonConfigIA(c) : "{\"vacia\":true}";
     }
 
     public String generarPromptIAJson(int idConfiguracion) {
-        return "{\"prompt\":\"" + escapeJson(configuracionIADAO.generarPromptConfiguracionEvaluacionIA(idConfiguracion)) + "\"}";
+        return "{\"prompt\":\"" + escapeJson(configuracionIAService.generarPromptConfiguracionEvaluacionIA(idConfiguracion)) + "\"}";
     }
 
     public String evaluacionesPorVersionJson(int versionId) {
@@ -428,7 +431,7 @@ public class EvaluacionService {
 
     public Resultado guardarConfiguracionIA(int evalOralId, String prompt, String voz, String criterio,
             String porcentaje, String duracion) {
-        ConfiguracionEvaluacionIA c = configuracionIADAO.buscarPorEvaluacionOral(evalOralId);
+        ConfiguracionEvaluacionIA c = configuracionIAService.buscarPorEvaluacionOral(evalOralId);
         boolean nueva = (c == null);
         if (nueva) c = new ConfiguracionEvaluacionIA();
         if (prompt != null) c.promptComportamientoConfiguracionEvaluacionIA = prompt;
@@ -439,15 +442,15 @@ public class EvaluacionService {
         if (duracion != null && !duracion.isEmpty())
             c.duracionMaximaSegundosConfiguracionEvaluacionIA = Integer.parseInt(duracion);
         c.idEvaluacionOral = evalOralId;
-        boolean ok = nueva ? configuracionIADAO.crearConfiguracionEvaluacionIA(c)
-                           : configuracionIADAO.actualizarConfiguracionEvaluacionIA(c);
+        boolean ok = nueva ? configuracionIAService.crearConfiguracionEvaluacionIA(c)
+                           : configuracionIAService.actualizarConfiguracionEvaluacionIA(c);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Configuracion guardada\",\"id\":" + c.getIdConfiguracionEvaluacionIA() + "}"
                 : "{\"error\":\"No se pudo guardar\"}");
     }
 
     public Resultado eliminarConfigIA(int id) {
-        boolean ok = configuracionIADAO.eliminarConfiguracionEvaluacionIA(id);
+        boolean ok = configuracionIAService.eliminarConfiguracionEvaluacionIA(id);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Configuracion eliminada\"}"
                 : "{\"error\":\"No se pudo eliminar\"}");

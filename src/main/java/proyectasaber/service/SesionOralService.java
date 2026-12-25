@@ -14,17 +14,15 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.ConfiguracionEvaluacionIADAO;
-import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.EvaluacionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
-import proyectasaber.repository.jdbc.ServicioEvaluacionIADAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jdbc.TemaDAO;
+import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
 import proyectasaber.util.LogUtil;
 
 import java.sql.Connection;
@@ -47,22 +45,30 @@ public class SesionOralService {
 
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
     private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
-    private final ConfiguracionEvaluacionIADAO configuracionDAO = new ConfiguracionEvaluacionIADAO();
-    private final ConfiguracionSistemaDAO configuracionSistemaDAO = new ConfiguracionSistemaDAO();
-    private final ServicioEvaluacionIADAO servicioIADAO = new ServicioEvaluacionIADAO();
+    private final ConfiguracionEvaluacionIAService configuracionIAService;
+    private final ConfiguracionSistemaService configuracionSistemaService;
+    private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
     private final EvaluacionDAO evaluacionDAO = new EvaluacionDAO();
     private final ResultadoEvaluacionDAO resultadoDAO = new ResultadoEvaluacionDAO();
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final TemaDAO temaDAO = new TemaDAO();
     private final ModuloDAO moduloDAO = new ModuloDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
-    private final ServicioEvaluacionIA servicioIA = new ServicioEvaluacionIA();
+    private final ServicioEvaluacionIA servicioIA;
     private final proyectasaber.repository.jdbc.AutorizacionDAO authDAO =
             new proyectasaber.repository.jdbc.AutorizacionDAO();
     private final TicketOralStore ticketOralStore;
 
-    public SesionOralService(TicketOralStore ticketOralStore) {
+    public SesionOralService(TicketOralStore ticketOralStore,
+                             ConfiguracionEvaluacionIAService configuracionIAService,
+                             ConfiguracionSistemaService configuracionSistemaService,
+                             ServicioEvaluacionIARepository servicioEvaluacionIARepository,
+                             ServicioEvaluacionIA servicioIA) {
         this.ticketOralStore = ticketOralStore;
+        this.configuracionIAService = configuracionIAService;
+        this.configuracionSistemaService = configuracionSistemaService;
+        this.servicioEvaluacionIARepository = servicioEvaluacionIARepository;
+        this.servicioIA = servicioIA;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -110,13 +116,13 @@ public class SesionOralService {
 
     public Resultado iniciar(int evaluacionOralId, int inscripcionId, Integer usuarioId,
             String rol, String contextPath) throws Exception {
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(evaluacionOralId);
+        ConfiguracionEvaluacionIA config = configuracionIAService.buscarPorEvaluacionOral(evaluacionOralId);
         if (config == null) {
             return new Resultado(200,
                     "{\"error\":\"Esta evaluacion oral no tiene configuracion de IA. Contacta al docente.\"}");
         }
 
-        ConfiguracionSistema cs = configuracionSistemaDAO.buscar();
+        ConfiguracionSistema cs = configuracionSistemaService.buscar();
         String apiKey = cs != null ? cs.apiKeyIAConfiguracionSistema : null;
         if (apiKey == null || apiKey.trim().isEmpty()) {
             return new Resultado(200,
@@ -138,7 +144,7 @@ public class SesionOralService {
         int segundosRestantes = duracionMax;
         SesionEvaluacionOral s = null;
         long ahora = System.currentTimeMillis();
-        List<Integer> servicios = servicioIADAO.listarTodos();
+        List<Integer> servicios = servicioEvaluacionIARepository.listarIds();
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -236,7 +242,7 @@ public class SesionOralService {
 
     public Resultado responder(SesionEvaluacionOral s, String texto) throws Exception {
         int sesionId = s.getIdSesionEvaluacionOral();
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(s.idEvaluacionOral);
+        ConfiguracionEvaluacionIA config = configuracionIAService.buscarPorEvaluacionOral(s.idEvaluacionOral);
         int configId = config != null ? config.getIdConfiguracionEvaluacionIA() : 0;
         String seguimiento = "Gracias por tu respuesta. "
                 + servicioIA.generarPreguntaServicioEvaluacionIA(configId,
@@ -314,7 +320,7 @@ public class SesionOralService {
             textoEvaluar = textoEvaluar.substring(0, 30000) + "...";
         }
 
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(s.idEvaluacionOral);
+        ConfiguracionEvaluacionIA config = configuracionIAService.buscarPorEvaluacionOral(s.idEvaluacionOral);
         int configId = config != null ? config.getIdConfiguracionEvaluacionIA() : 0;
         String contexto = contextoDeEvaluacion(s.idEvaluacionOral);
 
@@ -444,7 +450,7 @@ public class SesionOralService {
         if (s.porcentajeAprobacionAplicadoSesionEvaluacionOral > 0) {
             return s.porcentajeAprobacionAplicadoSesionEvaluacionOral;
         }
-        ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(s.idEvaluacionOral);
+        ConfiguracionEvaluacionIA config = configuracionIAService.buscarPorEvaluacionOral(s.idEvaluacionOral);
         return config != null ? config.porcentajeMinimoAprobacionConfiguracionEvaluacionIA : 60f;
     }
 

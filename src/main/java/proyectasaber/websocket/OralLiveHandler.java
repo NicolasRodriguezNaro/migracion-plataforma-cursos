@@ -11,10 +11,10 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.SesionEvaluacionOral;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.ConfiguracionEvaluacionIADAO;
-import proyectasaber.repository.jdbc.ConfiguracionSistemaDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
+import proyectasaber.service.ConfiguracionEvaluacionIAService;
+import proyectasaber.service.ConfiguracionSistemaService;
 import proyectasaber.service.ContextoOral;
 import proyectasaber.service.ServicioEvaluacionIA;
 import proyectasaber.service.SesionOralActiva;
@@ -40,14 +40,21 @@ public class OralLiveHandler extends TextWebSocketHandler {
     private static final Logger LOG = Logger.getLogger("MiCurosSof.OralSocket");
 
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
-    private final ConfiguracionEvaluacionIADAO configuracionDAO = new ConfiguracionEvaluacionIADAO();
-    private final ConfiguracionSistemaDAO configuracionSistemaDAO = new ConfiguracionSistemaDAO();
+    private final ConfiguracionEvaluacionIAService configuracionIAService;
+    private final ConfiguracionSistemaService configuracionSistemaService;
     private final InscripcionDAO inscripcionDAO = new InscripcionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final TicketOralStore ticketOralStore;
+    private final ServicioEvaluacionIA servicioIA;
 
-    public OralLiveHandler(TicketOralStore ticketOralStore) {
+    public OralLiveHandler(TicketOralStore ticketOralStore,
+                           ConfiguracionEvaluacionIAService configuracionIAService,
+                           ConfiguracionSistemaService configuracionSistemaService,
+                           ServicioEvaluacionIA servicioIA) {
         this.ticketOralStore = ticketOralStore;
+        this.configuracionIAService = configuracionIAService;
+        this.configuracionSistemaService = configuracionSistemaService;
+        this.servicioIA = servicioIA;
     }
 
     /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
@@ -80,12 +87,12 @@ public class OralLiveHandler extends TextWebSocketHandler {
                 return;
             }
 
-            ConfiguracionEvaluacionIA config = configuracionDAO.buscarPorEvaluacionOral(s.idEvaluacionOral);
+            ConfiguracionEvaluacionIA config = configuracionIAService.buscarPorEvaluacionOral(s.idEvaluacionOral);
             if (config == null) {
                 rechazar(session, "La evaluacion no tiene configuracion de IA");
                 return;
             }
-            ConfiguracionSistema cs = configuracionSistemaDAO.buscar();
+            ConfiguracionSistema cs = configuracionSistemaService.buscar();
             String apiKey = cs != null ? cs.apiKeyIAConfiguracionSistema : null;
             if (apiKey == null || apiKey.trim().isEmpty()) {
                 rechazar(session, "La API key de IA no esta configurada");
@@ -101,7 +108,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
                     : (cs.duracionMaximaEvaluacionOralConfiguracionSistema > 0
                         ? cs.duracionMaximaEvaluacionOralConfiguracionSistema : 300);
             String contexto = ContextoOral.construir(s.idEvaluacionOral);
-            String instruccion = new ServicioEvaluacionIA()
+            String instruccion = servicioIA
                     .construirInstruccionSistema(config.getIdConfiguracionEvaluacionIA(), contexto);
             float umbral = s.porcentajeAprobacionAplicadoSesionEvaluacionOral > 0
                     ? s.porcentajeAprobacionAplicadoSesionEvaluacionOral
@@ -120,7 +127,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
 
             activa = new SesionOralActiva(idSesion, t.idUsuario, s.idEvaluacionOral, s.idInscripcion,
                     config.getIdConfiguracionEvaluacionIA(), modelo.trim(), "Charon", duracion,
-                    instruccion, umbral, inicioMs);
+                    instruccion, umbral, inicioMs, apiKey);
             activa.setNavegador(new WebSocketNavegador(session));
             SesionOralActiva.registrar(activa);
             activas.put(session.getId(), activa);
