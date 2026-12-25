@@ -1,17 +1,30 @@
-package proyectasaber.repository.jdbc;
+package proyectasaber.service;
 
-import proyectasaber.config.Conexion;
-import java.sql.*;
-import java.util.ArrayList;
-import java.util.List;
+import org.springframework.stereotype.Service;
 import proyectasaber.domain.MensajeConversacion;
 import proyectasaber.domain.enums.RolMensaje;
-import java.util.logging.Logger;
+import proyectasaber.repository.jpa.MensajeConversacionRepository;
 import proyectasaber.util.LogUtil;
 
-public class MensajeConversacionDAO {
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Logger;
 
-    private static final Logger LOG = Logger.getLogger(MensajeConversacionDAO.class.getName());
+/**
+ * Persistencia de mensajes de conversacion sobre Spring Data JPA. Conserva la
+ * API JDBC con Connection para las transacciones y el respaldo idempotente del
+ * flujo de evaluacion oral.
+ */
+@Service
+public class MensajeConversacionJpaService {
+
+    private static final Logger LOG = Logger.getLogger(MensajeConversacionJpaService.class.getName());
 
     private static final String SELECT_COLUMNAS =
             "id_mensaje_conversacion, orden_mensaje_conversacion, rol_mensaje_conversacion, "
@@ -19,18 +32,24 @@ public class MensajeConversacionDAO {
             + "origen_mensaje_conversacion, estado_mensaje_conversacion, clave_idempotencia_mensaje, "
             + "id_sesion_evaluacion_oral ";
 
+    private final MensajeConversacionRepository repository;
+
+    public MensajeConversacionJpaService(MensajeConversacionRepository repository) {
+        this.repository = repository;
+    }
+
     public MensajeConversacion buscarPorId(int idMensajeConversacion) {
-        try (Connection conn = Conexion.getConnection()) {
-            return buscarPorId(conn, idMensajeConversacion);
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "MensajeConversacionDAO.buscarPorId", e);
+        try {
+            return repository.findById(idMensajeConversacion).orElse(null);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "MensajeConversacionJpaService.buscarPorId", e);
+            return null;
         }
-        return null;
     }
 
     public MensajeConversacion buscarPorId(Connection conn, int idMensajeConversacion) throws SQLException {
         String sql = "SELECT " + SELECT_COLUMNAS
-                   + "FROM mensaje_conversacion WHERE id_mensaje_conversacion = ?";
+                + "FROM mensaje_conversacion WHERE id_mensaje_conversacion = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idMensajeConversacion);
             try (ResultSet rs = ps.executeQuery()) {
@@ -41,20 +60,21 @@ public class MensajeConversacionDAO {
     }
 
     public List<MensajeConversacion> buscarPorSesionEvaluacionOral(int idSesionEvaluacionOral) {
-        try (Connection conn = Conexion.getConnection()) {
-            return buscarPorSesionEvaluacionOral(conn, idSesionEvaluacionOral);
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "MensajeConversacionDAO.buscarPorSesionEvaluacionOral", e);
+        try {
+            return repository.findByIdSesionEvaluacionOralOrderByOrdenMensajeConversacionAsc(
+                    idSesionEvaluacionOral);
+        } catch (Exception e) {
+            LogUtil.error(LOG, "MensajeConversacionJpaService.buscarPorSesionEvaluacionOral", e);
+            return new ArrayList<>();
         }
-        return new ArrayList<>();
     }
 
-    public List<MensajeConversacion> buscarPorSesionEvaluacionOral(Connection conn, int idSesionEvaluacionOral)
-            throws SQLException {
+    public List<MensajeConversacion> buscarPorSesionEvaluacionOral(Connection conn,
+            int idSesionEvaluacionOral) throws SQLException {
         List<MensajeConversacion> lista = new ArrayList<>();
         String sql = "SELECT " + SELECT_COLUMNAS
-                   + "FROM mensaje_conversacion WHERE id_sesion_evaluacion_oral = ? "
-                   + "ORDER BY orden_mensaje_conversacion";
+                + "FROM mensaje_conversacion WHERE id_sesion_evaluacion_oral = ? "
+                + "ORDER BY orden_mensaje_conversacion";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSesionEvaluacionOral);
             try (ResultSet rs = ps.executeQuery()) {
@@ -65,10 +85,15 @@ public class MensajeConversacionDAO {
     }
 
     public boolean crearMensajeConversacion(MensajeConversacion m) {
-        try (Connection conn = Conexion.getConnection()) {
-            return crearMensajeConversacion(conn, m);
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "MensajeConversacionDAO.crearMensajeConversacion", e);
+        if (m == null) return false;
+        try {
+            MensajeConversacion guardado = repository.saveAndFlush(m);
+            if (guardado != null) {
+                m.setIdMensajeConversacion(guardado.getIdMensajeConversacion());
+                return true;
+            }
+        } catch (Exception e) {
+            LogUtil.error(LOG, "MensajeConversacionJpaService.crearMensajeConversacion", e);
         }
         return false;
     }
@@ -77,22 +102,17 @@ public class MensajeConversacionDAO {
         return crearMensajeConversacion(conn, m, false);
     }
 
-    /**
-     * Inserta un mensaje. En modo idempotente, si la clave ya existe, la
-     * operacion no duplica la fila ni lanza error. Se usa al recuperar el
-     * respaldo local, donde una transaccion pudo haber confirmado sin que se
-     * borrara el archivo.
-     */
-    public boolean crearMensajeConversacion(Connection conn, MensajeConversacion m, boolean idempotente)
-            throws SQLException {
+    /** Inserta un mensaje; en modo idempotente no duplica claves existentes. */
+    public boolean crearMensajeConversacion(Connection conn, MensajeConversacion m,
+            boolean idempotente) throws SQLException {
         String sql = "INSERT INTO mensaje_conversacion (orden_mensaje_conversacion, rol_mensaje_conversacion, "
-                   + "texto_mensaje_conversacion, url_audio_mensaje_conversacion, timestamp_mensaje_conversacion, "
-                   + "origen_mensaje_conversacion, estado_mensaje_conversacion, id_sesion_evaluacion_oral, "
-                   + "clave_idempotencia_mensaje) "
-                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                   + (idempotente
-                        ? " ON DUPLICATE KEY UPDATE id_mensaje_conversacion = id_mensaje_conversacion"
-                        : "");
+                + "texto_mensaje_conversacion, url_audio_mensaje_conversacion, timestamp_mensaje_conversacion, "
+                + "origen_mensaje_conversacion, estado_mensaje_conversacion, id_sesion_evaluacion_oral, "
+                + "clave_idempotencia_mensaje) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                + (idempotente
+                    ? " ON DUPLICATE KEY UPDATE id_mensaje_conversacion = id_mensaje_conversacion"
+                    : "");
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, m.ordenMensajeConversacion);
             ps.setString(2, m.rolMensajeConversacion != null ? m.rolMensajeConversacion.name() : "USUARIO");
@@ -117,32 +137,26 @@ public class MensajeConversacionDAO {
     }
 
     public boolean actualizarMensajeConversacion(MensajeConversacion m) {
-        String sql = "UPDATE mensaje_conversacion SET orden_mensaje_conversacion = ?, rol_mensaje_conversacion = ?, "
-                   + "texto_mensaje_conversacion = ?, url_audio_mensaje_conversacion = ? WHERE id_mensaje_conversacion = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, m.ordenMensajeConversacion);
-            ps.setString(2, m.rolMensajeConversacion != null ? m.rolMensajeConversacion.name() : null);
-            ps.setString(3, m.textoMensajeConversacion);
-            ps.setString(4, m.urlAudioMensajeConversacion);
-            ps.setInt(5, m.getIdMensajeConversacion());
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "MensajeConversacionDAO.actualizarMensajeConversacion", e);
+        if (m == null) return false;
+        try {
+            return repository.actualizarCampos(m.getIdMensajeConversacion(),
+                    m.ordenMensajeConversacion, m.rolMensajeConversacion,
+                    m.textoMensajeConversacion, m.urlAudioMensajeConversacion) > 0;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "MensajeConversacionJpaService.actualizarMensajeConversacion", e);
+            return false;
         }
-        return false;
     }
 
     public boolean eliminarMensajeConversacion(int idMensajeConversacion) {
-        String sql = "DELETE FROM mensaje_conversacion WHERE id_mensaje_conversacion = ?";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, idMensajeConversacion);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            LogUtil.error(LOG, "MensajeConversacionDAO.eliminarMensajeConversacion", e);
+        try {
+            if (!repository.existsById(idMensajeConversacion)) return false;
+            repository.deleteById(idMensajeConversacion);
+            return true;
+        } catch (Exception e) {
+            LogUtil.error(LOG, "MensajeConversacionJpaService.eliminarMensajeConversacion", e);
+            return false;
         }
-        return false;
     }
 
     public boolean registrarMensajeConversacion(int idSesionEvaluacionOral, MensajeConversacion m) {
@@ -162,10 +176,10 @@ public class MensajeConversacionDAO {
         return crearMensajeConversacion(conn, m, true);
     }
 
-    /** Siguiente posicion dentro de la sesion. Se usa dentro de una transaccion. */
+    /** Siguiente posicion dentro de la sesion (transaccion del llamador). */
     public int ultimoOrden(Connection conn, int idSesionEvaluacionOral) throws SQLException {
         String sql = "SELECT COALESCE(MAX(orden_mensaje_conversacion), 0) "
-                   + "FROM mensaje_conversacion WHERE id_sesion_evaluacion_oral = ?";
+                + "FROM mensaje_conversacion WHERE id_sesion_evaluacion_oral = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSesionEvaluacionOral);
             try (ResultSet rs = ps.executeQuery()) {
@@ -177,7 +191,7 @@ public class MensajeConversacionDAO {
     /** Marca como definitivos los mensajes de una sesion finalizada. */
     public int consolidarMensajes(Connection conn, int idSesionEvaluacionOral) throws SQLException {
         String sql = "UPDATE mensaje_conversacion SET estado_mensaje_conversacion = 'CONSOLIDADO' "
-                   + "WHERE id_sesion_evaluacion_oral = ? AND estado_mensaje_conversacion <> 'CONSOLIDADO'";
+                + "WHERE id_sesion_evaluacion_oral = ? AND estado_mensaje_conversacion <> 'CONSOLIDADO'";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, idSesionEvaluacionOral);
             return ps.executeUpdate();
@@ -190,8 +204,7 @@ public class MensajeConversacionDAO {
         m.ordenMensajeConversacion = rs.getInt("orden_mensaje_conversacion");
         try {
             m.rolMensajeConversacion = RolMensaje.valueOf(rs.getString("rol_mensaje_conversacion"));
-        } catch (Exception e) {
-        }
+        } catch (Exception e) { }
         m.textoMensajeConversacion = rs.getString("texto_mensaje_conversacion");
         m.urlAudioMensajeConversacion = rs.getString("url_audio_mensaje_conversacion");
         m.timestampMensajeConversacion = rs.getTimestamp("timestamp_mensaje_conversacion");

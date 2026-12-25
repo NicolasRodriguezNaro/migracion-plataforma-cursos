@@ -11,12 +11,13 @@ import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.SesionEvaluacionOral;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.service.ConfiguracionEvaluacionIAService;
 import proyectasaber.service.ConfiguracionSistemaService;
 import proyectasaber.service.ContextoOral;
 import proyectasaber.service.InscripcionJpaService;
+import proyectasaber.service.MensajeConversacionJpaService;
 import proyectasaber.service.ServicioEvaluacionIA;
+import proyectasaber.service.SesionEvaluacionOralJpaService;
 import proyectasaber.service.SesionOralActiva;
 import proyectasaber.service.TicketOralStore;
 import proyectasaber.util.LogUtil;
@@ -39,7 +40,8 @@ public class OralLiveHandler extends TextWebSocketHandler {
 
     private static final Logger LOG = Logger.getLogger("MiCurosSof.OralSocket");
 
-    private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
+    private final SesionEvaluacionOralJpaService sesionJpaService;
+    private final MensajeConversacionJpaService mensajeJpaService;
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final InscripcionJpaService inscripcionJpaService;
@@ -53,13 +55,17 @@ public class OralLiveHandler extends TextWebSocketHandler {
                            ConfiguracionSistemaService configuracionSistemaService,
                            ServicioEvaluacionIA servicioIA,
                            ContextoOral contextoOral,
-                           InscripcionJpaService inscripcionJpaService) {
+                           InscripcionJpaService inscripcionJpaService,
+                           SesionEvaluacionOralJpaService sesionJpaService,
+                           MensajeConversacionJpaService mensajeJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.servicioIA = servicioIA;
         this.contextoOral = contextoOral;
         this.inscripcionJpaService = inscripcionJpaService;
+        this.sesionJpaService = sesionJpaService;
+        this.mensajeJpaService = mensajeJpaService;
     }
 
     /** Sesiones vivas indexadas por id de la sesion WebSocket de Spring. */
@@ -77,7 +83,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
             }
             int idSesion = t.idSesion;
 
-            SesionEvaluacionOral s = sesionDAO.buscarPorId(idSesion);
+            SesionEvaluacionOral s = sesionJpaService.buscarPorId(idSesion);
             if (s == null) {
                 rechazar(session, "Sesion no encontrada");
                 return;
@@ -124,7 +130,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
                     : System.currentTimeMillis();
             if (duracion > 0
                     && (System.currentTimeMillis() - inicioMs) / 1000L >= duracion) {
-                new SesionEvaluacionOralDAO().marcarErrorSesionEvaluacionOral(
+                sesionJpaService.marcarErrorSesionEvaluacionOral(
                         idSesion, "Tiempo maximo de la evaluacion excedido");
                 rechazar(session, "La sesion expiro por tiempo");
                 return;
@@ -132,7 +138,7 @@ public class OralLiveHandler extends TextWebSocketHandler {
 
             activa = new SesionOralActiva(idSesion, t.idUsuario, s.idEvaluacionOral, s.idInscripcion,
                     config.getIdConfiguracionEvaluacionIA(), modelo.trim(), "Charon", duracion,
-                    instruccion, umbral, inicioMs, apiKey);
+                    instruccion, umbral, inicioMs, apiKey, mensajeJpaService);
             activa.setNavegador(new WebSocketNavegador(session));
             SesionOralActiva.registrar(activa);
             activas.put(session.getId(), activa);

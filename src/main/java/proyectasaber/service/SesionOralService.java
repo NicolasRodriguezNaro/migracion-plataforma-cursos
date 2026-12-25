@@ -14,8 +14,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.domain.enums.EstadoSesionOral;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.MensajeConversacionDAO;
-import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 import proyectasaber.repository.jpa.ServicioEvaluacionIARepository;
 import proyectasaber.util.LogUtil;
@@ -38,8 +36,8 @@ public class SesionOralService {
 
     private static final Logger LOG = Logger.getLogger(SesionOralService.class.getName());
 
-    private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
-    private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
+    private final SesionEvaluacionOralJpaService sesionJpaService;
+    private final MensajeConversacionJpaService mensajeJpaService;
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ServicioEvaluacionIARepository servicioEvaluacionIARepository;
@@ -64,7 +62,9 @@ public class SesionOralService {
                              ServicioEvaluacionIA servicioIA,
                              CursoVersionService versionService,
                              InscripcionJpaService inscripcionJpaService,
-                             ResultadoEvaluacionJpaService resultadoJpaService) {
+                             ResultadoEvaluacionJpaService resultadoJpaService,
+                             SesionEvaluacionOralJpaService sesionJpaService,
+                             MensajeConversacionJpaService mensajeJpaService) {
         this.ticketOralStore = ticketOralStore;
         this.configuracionIAService = configuracionIAService;
         this.configuracionSistemaService = configuracionSistemaService;
@@ -76,6 +76,8 @@ public class SesionOralService {
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
         this.resultadoJpaService = resultadoJpaService;
+        this.sesionJpaService = sesionJpaService;
+        this.mensajeJpaService = mensajeJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -85,7 +87,7 @@ public class SesionOralService {
     // ---------- Consultas y permisos ----------
 
     public SesionEvaluacionOral buscarSesion(int id) {
-        return sesionDAO.buscarPorId(id);
+        return sesionJpaService.buscarPorId(id);
     }
 
     public boolean esInscripcionDeAprendiz(int inscripcionId, int usuarioId) {
@@ -102,12 +104,12 @@ public class SesionOralService {
     }
 
     public String sesionJson(SesionEvaluacionOral s) {
-        return toJsonSesion(s, mensajeDAO.buscarPorSesionEvaluacionOral(s.getIdSesionEvaluacionOral()));
+        return toJsonSesion(s, mensajeJpaService.buscarPorSesionEvaluacionOral(s.getIdSesionEvaluacionOral()));
     }
 
     public String porInscripcionJson(int evaluacionOralId, int inscripcionId) {
         SesionEvaluacionOral encontrada = null;
-        for (SesionEvaluacionOral s : sesionDAO.buscarPorInscripcion(inscripcionId)) {
+        for (SesionEvaluacionOral s : sesionJpaService.buscarPorInscripcion(inscripcionId)) {
             if (s.idEvaluacionOral == evaluacionOralId) {
                 encontrada = s;
             }
@@ -116,7 +118,7 @@ public class SesionOralService {
             return "{\"vacia\":true}";
         }
         return toJsonSesion(encontrada,
-                mensajeDAO.buscarPorSesionEvaluacionOral(encontrada.getIdSesionEvaluacionOral()));
+                mensajeJpaService.buscarPorSesionEvaluacionOral(encontrada.getIdSesionEvaluacionOral()));
     }
 
     // ---------- Inicio de sesion oral ----------
@@ -165,11 +167,11 @@ public class SesionOralService {
                         }
                     }
                 }
-                s = sesionDAO.buscarActivaParaActualizar(conn, inscripcionId, evaluacionOralId);
+                s = sesionJpaService.buscarActivaParaActualizar(conn, inscripcionId, evaluacionOralId);
                 if (s != null) {
                     int restante = segundosRestantes(s, duracionMax, ahora);
                     if (restante <= 0) {
-                        sesionDAO.marcarErrorSesionEvaluacionOral(conn,
+                        sesionJpaService.marcarErrorSesionEvaluacionOral(conn,
                                 s.getIdSesionEvaluacionOral(),
                                 "Tiempo maximo de la evaluacion excedido");
                         conn.commit();
@@ -186,7 +188,7 @@ public class SesionOralService {
                     s.idEvaluacionOral = evaluacionOralId;
                     s.idInscripcion = inscripcionId;
                     s.idServicioEvaluacionIA = servicios.isEmpty() ? 0 : servicios.get(0);
-                    if (!sesionDAO.crearSesionEvaluacionOral(conn, s)) {
+                    if (!sesionJpaService.crearSesionEvaluacionOral(conn, s)) {
                         conn.rollback();
                         return new Resultado(200, "{\"error\":\"No se pudo iniciar la sesion\"}");
                     }
@@ -197,13 +199,13 @@ public class SesionOralService {
                 // Si otra instancia gano la carrera, el indice unico rechaza el
                 // duplicado; se reutiliza la sesion ganadora.
                 conn.rollback();
-                s = sesionDAO.buscarActiva(inscripcionId, evaluacionOralId);
+                s = sesionJpaService.buscarActiva(inscripcionId, evaluacionOralId);
                 if (s == null) {
                     return new Resultado(409, "{\"error\":\"No se pudo iniciar la sesion. Intenta de nuevo.\"}");
                 }
                 int restante = segundosRestantes(s, duracionMax, ahora);
                 if (restante <= 0) {
-                    sesionDAO.marcarErrorSesionEvaluacionOral(
+                    sesionJpaService.marcarErrorSesionEvaluacionOral(
                             s.getIdSesionEvaluacionOral(),
                             "Tiempo maximo de la evaluacion excedido");
                     return new Resultado(409, "{\"error\":\"La sesion expiro por tiempo. Contacta al docente.\"}");
@@ -235,7 +237,7 @@ public class SesionOralService {
                 + ",\"umbral\":" + s.porcentajeAprobacionAplicadoSesionEvaluacionOral
                 + ",\"duracionMax\":" + duracionMax
                 + ",\"segundosRestantes\":" + segundosRestantes
-                + ",\"mensajes\":" + mensajesJson(mensajeDAO.buscarPorSesionEvaluacionOral(s.getIdSesionEvaluacionOral())) + "}");
+                + ",\"mensajes\":" + mensajesJson(mensajeJpaService.buscarPorSesionEvaluacionOral(s.getIdSesionEvaluacionOral())) + "}");
     }
 
     private int segundosRestantes(SesionEvaluacionOral s, int duracionMax, long ahora) {
@@ -259,7 +261,7 @@ public class SesionOralService {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                int orden = mensajeDAO.ultimoOrden(conn, sesionId) + 1;
+                int orden = mensajeJpaService.ultimoOrden(conn, sesionId) + 1;
                 MensajeConversacion usuario = new MensajeConversacion();
                 usuario.ordenMensajeConversacion = orden;
                 usuario.rolMensajeConversacion = RolMensaje.USUARIO;
@@ -268,7 +270,7 @@ public class SesionOralService {
                 usuario.origenMensajeConversacion = "TEXTO_SERVIDOR";
                 usuario.estadoMensajeConversacion = "BORRADOR";
                 usuario.claveIdempotenciaMensaje = java.util.UUID.randomUUID().toString();
-                if (!mensajeDAO.registrarMensajeConversacion(conn, sesionId, usuario)) {
+                if (!mensajeJpaService.registrarMensajeConversacion(conn, sesionId, usuario)) {
                     throw new SQLException("No se pudo guardar la respuesta del estudiante");
                 }
 
@@ -280,7 +282,7 @@ public class SesionOralService {
                 ia.origenMensajeConversacion = "TEXTO_SERVIDOR";
                 ia.estadoMensajeConversacion = "BORRADOR";
                 ia.claveIdempotenciaMensaje = java.util.UUID.randomUUID().toString();
-                if (!mensajeDAO.registrarMensajeConversacion(conn, sesionId, ia)) {
+                if (!mensajeJpaService.registrarMensajeConversacion(conn, sesionId, ia)) {
                     throw new SQLException("No se pudo guardar la pregunta de la IA");
                 }
                 conn.commit();
@@ -316,10 +318,10 @@ public class SesionOralService {
                     "{\"error\":\"No se pudo guardar la transcripcion de la evaluacion\"}");
         }
 
-        List<MensajeConversacion> mensajes = mensajeDAO.buscarPorSesionEvaluacionOral(sesionId);
+        List<MensajeConversacion> mensajes = mensajeJpaService.buscarPorSesionEvaluacionOral(sesionId);
         String textoEvaluar = construirTranscripcion(mensajes);
         if (textoEvaluar.isEmpty() || !hayMensajeUsuario(mensajes)) {
-            sesionDAO.marcarErrorSesionEvaluacionOral(sesionId, "Sin respuestas del estudiante");
+            sesionJpaService.marcarErrorSesionEvaluacionOral(sesionId, "Sin respuestas del estudiante");
             SesionOralActiva.cerrarSesion(sesionId);
             return new Resultado(200, "{\"error\":\"No hay respuestas para calificar\"}");
         }
@@ -361,7 +363,7 @@ public class SesionOralService {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                SesionEvaluacionOral bloqueada = sesionDAO.buscarPorIdParaActualizar(conn, sesionId);
+                SesionEvaluacionOral bloqueada = sesionJpaService.buscarPorIdParaActualizar(conn, sesionId);
                 if (bloqueada == null) {
                     throw new SQLException("Sesion no encontrada");
                 }
@@ -370,8 +372,8 @@ public class SesionOralService {
                     SesionOralActiva.cerrarSesion(sesionId);
                     return new Resultado(200, respuestaExistente(bloqueada));
                 }
-                mensajeDAO.consolidarMensajes(conn, sesionId);
-                if (!sesionDAO.finalizarSesionEvaluacionOral(conn, sesionId, nota, justificacion)) {
+                mensajeJpaService.consolidarMensajes(conn, sesionId);
+                if (!sesionJpaService.finalizarSesionEvaluacionOral(conn, sesionId, nota, justificacion)) {
                     throw new SQLException("No se pudo finalizar la sesion");
                 }
                 if (!resultadoJpaService.crearResultadoEvaluacion(conn, r)) {
@@ -397,7 +399,7 @@ public class SesionOralService {
     }
 
     public Resultado marcarError(int sesionId, String motivo) {
-        boolean ok = sesionDAO.marcarErrorSesionEvaluacionOral(sesionId, motivo);
+        boolean ok = sesionJpaService.marcarErrorSesionEvaluacionOral(sesionId, motivo);
         SesionOralActiva.cerrarSesion(sesionId);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Sesion marcada con error\"}"
@@ -469,15 +471,15 @@ public class SesionOralService {
             try (Connection conn = Conexion.getConnection()) {
                 conn.setAutoCommit(false);
                 try {
-                    SesionEvaluacionOral bloqueada = sesionDAO.buscarPorIdParaActualizar(
+                    SesionEvaluacionOral bloqueada = sesionJpaService.buscarPorIdParaActualizar(
                             conn, s.getIdSesionEvaluacionOral());
                     if (bloqueada == null) throw new SQLException("Sesion no encontrada");
                     r = resultadoJpaService.buscarPorEvaluacionEInscripcion(
                             conn, bloqueada.idEvaluacionOral, bloqueada.idInscripcion);
                     if (r == null) {
-                        List<MensajeConversacion> mensajes = mensajeDAO
+                        List<MensajeConversacion> mensajes = mensajeJpaService
                                 .buscarPorSesionEvaluacionOral(conn, bloqueada.getIdSesionEvaluacionOral());
-                        mensajeDAO.consolidarMensajes(conn, bloqueada.getIdSesionEvaluacionOral());
+                        mensajeJpaService.consolidarMensajes(conn, bloqueada.getIdSesionEvaluacionOral());
                         r = new ResultadoEvaluacion();
                         r.fechaRealizacionResultadoEvaluacion = new java.util.Date();
                         r.notaResultadoEvaluacion = bloqueada.notaIASesionEvaluacionOral;

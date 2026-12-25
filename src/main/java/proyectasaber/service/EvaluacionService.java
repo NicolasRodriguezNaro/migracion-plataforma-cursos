@@ -17,8 +17,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.EstadoResultado;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.MensajeConversacionDAO;
-import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 
 import java.util.ArrayList;
@@ -42,8 +40,8 @@ public class EvaluacionService {
     private final CursoVersionService cursoVersionService;
     private final ModuloService moduloService;
     private final TemaService temaService;
-    private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
-    private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
+    private final SesionEvaluacionOralJpaService sesionJpaService;
+    private final MensajeConversacionJpaService mensajeJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
     public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService,
@@ -54,7 +52,9 @@ public class EvaluacionService {
                              CursoJpaService cursoJpaService,
                              CursoVersionService cursoVersionService,
                              InscripcionJpaService inscripcionJpaService,
-                             ResultadoEvaluacionJpaService resultadoJpaService) {
+                             ResultadoEvaluacionJpaService resultadoJpaService,
+                             SesionEvaluacionOralJpaService sesionJpaService,
+                             MensajeConversacionJpaService mensajeJpaService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
@@ -64,6 +64,8 @@ public class EvaluacionService {
         this.cursoVersionService = cursoVersionService;
         this.inscripcionJpaService = inscripcionJpaService;
         this.resultadoJpaService = resultadoJpaService;
+        this.sesionJpaService = sesionJpaService;
+        this.mensajeJpaService = mensajeJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -212,11 +214,11 @@ public class EvaluacionService {
 
     private String sesionDeResultado(ResultadoEvaluacion r) {
         SesionEvaluacionOral encontrada = null;
-        for (SesionEvaluacionOral s : sesionDAO.buscarPorInscripcion(r.idInscripcion)) {
+        for (SesionEvaluacionOral s : sesionJpaService.buscarPorInscripcion(r.idInscripcion)) {
             if (s.idEvaluacionOral == r.idEvaluacion) encontrada = s;
         }
         if (encontrada == null) return "null";
-        List<MensajeConversacion> mensajes = mensajeDAO.buscarPorSesionEvaluacionOral(encontrada.getIdSesionEvaluacionOral());
+        List<MensajeConversacion> mensajes = mensajeJpaService.buscarPorSesionEvaluacionOral(encontrada.getIdSesionEvaluacionOral());
         StringBuilder sb = new StringBuilder();
         sb.append("{\"id\":").append(encontrada.getIdSesionEvaluacionOral())
           .append(",\"estado\":\"").append(encontrada.estadoSesionEvaluacionOral != null ? encontrada.estadoSesionEvaluacionOral.name() : "").append("\"")

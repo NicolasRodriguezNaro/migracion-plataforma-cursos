@@ -6,7 +6,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
-import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
 import proyectasaber.repository.jpa.CertificadoRepository;
 import proyectasaber.repository.jpa.RetroalimentacionCursoRepository;
 
@@ -28,7 +27,7 @@ public class InscripcionService {
     private final CursoJpaService cursoJpaService;
     private final ResultadoEvaluacionJpaService resultadoJpaService;
     private final RetroalimentacionCursoRepository retroalimentacionRepository;
-    private final SesionEvaluacionOralDAO sesionOralDAO = new SesionEvaluacionOralDAO();
+    private final SesionEvaluacionOralJpaService sesionOralJpaService;
 
     public InscripcionService(RetroalimentacionCursoRepository retroalimentacionRepository,
                               CertificadoRepository certificadoRepository,
@@ -36,7 +35,8 @@ public class InscripcionService {
                               CursoVersionService versionService,
                               InscripcionJpaService inscripcionJpaService,
                               ResultadoEvaluacionJpaService resultadoJpaService,
-                              UsuarioJpaService usuarioJpaService) {
+                              UsuarioJpaService usuarioJpaService,
+                              SesionEvaluacionOralJpaService sesionOralJpaService) {
         this.retroalimentacionRepository = retroalimentacionRepository;
         this.certificadoRepository = certificadoRepository;
         this.cursoJpaService = cursoJpaService;
@@ -44,6 +44,7 @@ public class InscripcionService {
         this.inscripcionJpaService = inscripcionJpaService;
         this.resultadoJpaService = resultadoJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.sesionOralJpaService = sesionOralJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -209,7 +210,7 @@ public class InscripcionService {
         boolean tieneHistorial = certificadoRepository.findFirstByIdInscripcion(idInscripcion).isPresent()
                 || !resultadoJpaService.buscarPorInscripcion(idInscripcion).isEmpty()
                 || retroalimentacionRepository.findByIdInscripcion(idInscripcion).isPresent()
-                || !sesionOralDAO.buscarPorInscripcion(idInscripcion).isEmpty();
+                || !sesionOralJpaService.buscarPorInscripcion(idInscripcion).isEmpty();
         if (tieneHistorial) {
             return new Resultado(409,
                     "{\"error\":\"No se puede eliminar: la inscripcion tiene historial academico\"}");

@@ -28,7 +28,6 @@ import java.util.logging.Logger;
 import proyectasaber.util.LogUtil;
 import proyectasaber.domain.MensajeConversacion;
 import proyectasaber.domain.enums.RolMensaje;
-import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 import proyectasaber.util.ErrorUtil;
 
 /**
@@ -61,7 +60,7 @@ public final class SesionOralActiva {
     private final String apiKeyIA;
     private final float umbral;
     private final long inicio;
-    private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
+    private final MensajeConversacionJpaService mensajeJpaService;
     private final List<Pendiente> pendientes = new ArrayList<>();
     /** Transporte del navegador (WebSocket) hacia la interfaz del estudiante. */
     public interface Navegador {
@@ -83,7 +82,7 @@ public final class SesionOralActiva {
 
     public SesionOralActiva(int idSesion, int idUsuario, int idEvaluacionOral, int idInscripcion,
             int configuracionId, String modelo, String voz, int duracionMax, String instruccion, float umbral,
-            long inicio, String apiKeyIA) {
+            long inicio, String apiKeyIA, MensajeConversacionJpaService mensajeJpaService) {
         this.idSesion = idSesion;
         this.idUsuario = idUsuario;
         this.idEvaluacionOral = idEvaluacionOral;
@@ -96,6 +95,7 @@ public final class SesionOralActiva {
         this.apiKeyIA = apiKeyIA;
         this.umbral = umbral;
         this.inicio = inicio > 0 ? inicio : System.currentTimeMillis();
+        this.mensajeJpaService = mensajeJpaService;
     }
 
     public static SesionOralActiva registrar(SesionOralActiva nueva) {
@@ -325,7 +325,7 @@ public final class SesionOralActiva {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                int orden = mensajeDAO.ultimoOrden(conn, idSesion) + 1;
+                int orden = mensajeJpaService.ultimoOrden(conn, idSesion) + 1;
                 for (Pendiente p : pendientes) {
                     String texto = p.texto.toString().trim();
                     if (texto.isEmpty()) continue;
@@ -337,7 +337,7 @@ public final class SesionOralActiva {
                     m.estadoMensajeConversacion = "BORRADOR";
                     m.claveIdempotenciaMensaje = p.clave;
                     m.timestampMensajeConversacion = new Date();
-                    if (!mensajeDAO.registrarMensajeConversacionIdempotente(conn, idSesion, m)) {
+                    if (!mensajeJpaService.registrarMensajeConversacionIdempotente(conn, idSesion, m)) {
                         throw new SQLException("No se pudo guardar un mensaje de la sesion " + idSesion);
                     }
                 }

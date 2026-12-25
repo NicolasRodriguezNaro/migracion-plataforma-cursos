@@ -6,14 +6,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.*;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import proyectasaber.util.LogUtil;
 import proyectasaber.domain.MensajeConversacion;
 import proyectasaber.domain.SecretosUtil;
-import proyectasaber.repository.jdbc.MensajeConversacionDAO;
 
 /**
  * Respaldo local de mensajes cuando MySQL no esta disponible al cerrar una
@@ -258,21 +261,58 @@ public final class PersistenciaOralSpool {
     }
 
     private static boolean insertar(int idSesion, List<MensajeConversacion> mensajes) {
-        MensajeConversacionDAO dao = new MensajeConversacionDAO();
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                int orden = dao.ultimoOrden(conn, idSesion) + 1;
-                for (MensajeConversacion m : mensajes) {
-                    if (m == null) continue;
-                    m.idSesionEvaluacionOral = idSesion;
-                    m.ordenMensajeConversacion = orden++;
-                    if (m.claveIdempotenciaMensaje == null
-                            || m.claveIdempotenciaMensaje.trim().isEmpty()) {
-                        m.claveIdempotenciaMensaje = UUID.randomUUID().toString();
+                int orden;
+                String sqlOrden = "SELECT COALESCE(MAX(orden_mensaje_conversacion), 0) "
+                        + "FROM mensaje_conversacion WHERE id_sesion_evaluacion_oral = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sqlOrden)) {
+                    ps.setInt(1, idSesion);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        orden = (rs.next() ? rs.getInt(1) : 0) + 1;
                     }
-                    if (!dao.registrarMensajeConversacionIdempotente(conn, idSesion, m)) {
-                        throw new SQLException("No se pudo insertar un mensaje recuperado");
+                }
+                String sqlInsert = "INSERT INTO mensaje_conversacion (orden_mensaje_conversacion, "
+                        + "rol_mensaje_conversacion, texto_mensaje_conversacion, url_audio_mensaje_conversacion, "
+                        + "timestamp_mensaje_conversacion, origen_mensaje_conversacion, estado_mensaje_conversacion, "
+                        + "id_sesion_evaluacion_oral, clave_idempotencia_mensaje) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                        + "ON DUPLICATE KEY UPDATE id_mensaje_conversacion = id_mensaje_conversacion";
+                try (PreparedStatement ps = conn.prepareStatement(sqlInsert, Statement.RETURN_GENERATED_KEYS)) {
+                    for (MensajeConversacion m : mensajes) {
+                        if (m == null) continue;
+                        m.idSesionEvaluacionOral = idSesion;
+                        m.ordenMensajeConversacion = orden++;
+                        if (m.claveIdempotenciaMensaje == null
+                                || m.claveIdempotenciaMensaje.trim().isEmpty()) {
+                            m.claveIdempotenciaMensaje = UUID.randomUUID().toString();
+                        }
+                        ps.setInt(1, m.ordenMensajeConversacion);
+                        ps.setString(2, m.rolMensajeConversacion != null
+                                ? m.rolMensajeConversacion.name() : "USUARIO");
+                        ps.setString(3, m.textoMensajeConversacion);
+                        ps.setString(4, m.urlAudioMensajeConversacion);
+                        ps.setTimestamp(5, m.timestampMensajeConversacion != null
+                                ? new Timestamp(m.timestampMensajeConversacion.getTime())
+                                : new Timestamp(System.currentTimeMillis()));
+                        ps.setString(6, m.origenMensajeConversacion != null
+                                ? m.origenMensajeConversacion : "LIVE_PROXY");
+                        ps.setString(7, m.estadoMensajeConversacion != null
+                                ? m.estadoMensajeConversacion : "BORRADOR");
+                        ps.setInt(8, idSesion);
+                        ps.setString(9, m.claveIdempotenciaMensaje);
+                        int filas = ps.executeUpdate();
+                        if (filas <= 0) {
+                            // En modo idempotente el UPDATE duplicado puede devolver 0.
+                            try (ResultSet keys = ps.getGeneratedKeys()) {
+                                if (keys.next()) m.setIdMensajeConversacion(keys.getInt(1));
+                            }
+                        } else {
+                            try (ResultSet keys = ps.getGeneratedKeys()) {
+                                if (keys.next()) m.setIdMensajeConversacion(keys.getInt(1));
+                            }
+                        }
                     }
                 }
                 conn.commit();
