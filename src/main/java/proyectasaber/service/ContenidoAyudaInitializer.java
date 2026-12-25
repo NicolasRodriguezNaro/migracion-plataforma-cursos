@@ -1,28 +1,71 @@
-package proyectasaber.repository.jdbc;
+package proyectasaber.service;
 
-import proyectasaber.config.Conexion;
-import java.sql.*;
+import org.springframework.stereotype.Component;
+import proyectasaber.domain.ContenidoAyuda;
+import proyectasaber.repository.jpa.ContenidoAyudaRepository;
+
 import java.util.ArrayList;
 import java.util.List;
-import proyectasaber.domain.ContenidoAyuda;
 
 /**
- * DAO de la tabla independiente centro_ayuda (contenido de las paginas
- * informativas: ayuda, contacto y terminos).
- *
- * - Crea la tabla sola si no existe.
- * - Siembra el contenido inicial cuando la tabla esta vacia.
- * - Nunca lanza errores hacia la aplicacion: si algo falla devuelve lista vacia.
+ * Siembra perezosa de centro_ayuda, equivalente a la que hacia ContenidoAyudaDAO:
+ * si la tabla esta vacia inserta el contenido inicial. Si la base no esta
+ * disponible, registra el error y reintenta a los 30 segundos.
  */
-public class ContenidoAyudaDAO {
+@Component
+public class ContenidoAyudaInitializer {
 
-    private static volatile boolean verificado = false;
-    private static volatile long ultimoIntento = 0L;
     private static final long REINTENTO_MS = 30000L;
 
-    public static final String SECCION_AYUDA = "AYUDA";
-    public static final String SECCION_CONTACTO = "CONTACTO";
-    public static final String SECCION_TERMINOS = "TERMINOS";
+    private volatile boolean verificado = false;
+    private volatile long ultimoIntento = 0L;
+
+    private final ContenidoAyudaRepository repository;
+
+    public ContenidoAyudaInitializer(ContenidoAyudaRepository repository) {
+        this.repository = repository;
+    }
+
+    public void asegurar() {
+        long ahora = System.currentTimeMillis();
+        if (verificado && (ahora - ultimoIntento) < REINTENTO_MS) return;
+        synchronized (this) {
+            ahora = System.currentTimeMillis();
+            if (verificado && (ahora - ultimoIntento) < REINTENTO_MS) return;
+            ultimoIntento = ahora;
+            try {
+                if (repository.count() == 0) {
+                    sembrar();
+                }
+            } catch (Exception e) {
+                System.err.println("centro_ayuda no disponible: " + e.getMessage());
+            } finally {
+                verificado = true;
+            }
+        }
+    }
+
+    private void sembrar() {
+        List<ContenidoAyuda> filas = new ArrayList<>(SEED.length);
+        int orden = 0;
+        String seccionAnterior = "";
+        for (String[] fila : SEED) {
+            if (!fila[0].equals(seccionAnterior)) {
+                orden = 0;
+                seccionAnterior = fila[0];
+            }
+            orden++;
+            ContenidoAyuda c = new ContenidoAyuda();
+            c.seccion = fila[0];
+            c.titulo = fila[1];
+            c.contenido = fila[2];
+            c.orden = orden;
+            c.activo = true;
+            filas.add(c);
+        }
+        repository.saveAll(filas);
+        System.out.println("centro_ayuda: contenido inicial creado (" + filas.size() + " filas)");
+    }
 
     // Contenido inicial: {seccion, titulo, contenido HTML}
     private static final String[][] SEED = {
@@ -83,80 +126,4 @@ public class ContenidoAyudaDAO {
         { "TERMINOS", "12. Ley aplicable y contacto",
           "<p>Estos terminos se rigen por las leyes de la Republica de Colombia. Para cualquier consulta, escribenos a <a href='mailto:soporte@micursossof.com'>soporte@micursossof.com</a> o visita <a href='contacto.html'>Contacto</a>.</p>" }
     };
-
-    // Crea la tabla y siembra el contenido si esta vacia. Se reintenta cada 30s si la BD estaba caida.
-    private void asegurar() {
-        long ahora = System.currentTimeMillis();
-        if (verificado && (ahora - ultimoIntento) < REINTENTO_MS) return;
-        synchronized (ContenidoAyudaDAO.class) {
-            ahora = System.currentTimeMillis();
-            if (verificado && (ahora - ultimoIntento) < REINTENTO_MS) return;
-            ultimoIntento = ahora;
-            try (Connection conn = Conexion.getConnection()) {
-                if (!EsquemaUtil.existeTabla(conn, "centro_ayuda")) {
-                    System.err.println("[ContenidoAyuda] Falta la tabla centro_ayuda. "
-                            + "Ejecuta bd_curso.sql o bd_curso_migracion.sql.");
-                    return;
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT COUNT(*) FROM centro_ayuda");
-                     ResultSet rs = ps.executeQuery()) {
-                    if (rs.next() && rs.getInt(1) > 0) return; // ya tiene contenido
-                }
-                sembrar(conn);
-            } catch (Exception e) {
-                System.err.println("centro_ayuda no disponible: " + e.getMessage());
-            } finally {
-                verificado = true;
-            }
-        }
-    }
-
-    private void sembrar(Connection conn) throws SQLException {
-        String sql = "INSERT INTO centro_ayuda (seccion, titulo, contenido, orden, activo) VALUES (?, ?, ?, ?, 1)";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            int orden = 0;
-            String seccionAnterior = "";
-            for (String[] fila : SEED) {
-                if (!fila[0].equals(seccionAnterior)) { orden = 0; seccionAnterior = fila[0]; }
-                orden++;
-                ps.setString(1, fila[0]);
-                ps.setString(2, fila[1]);
-                ps.setString(3, fila[2]);
-                ps.setInt(4, orden);
-                ps.addBatch();
-            }
-            ps.executeBatch();
-            System.out.println("centro_ayuda: contenido inicial creado (" + SEED.length + " filas)");
-        }
-    }
-
-    public List<ContenidoAyuda> listarPorSeccion(String seccion) {
-        asegurar();
-        List<ContenidoAyuda> lista = new ArrayList<>();
-        if (seccion == null || seccion.trim().isEmpty()) return lista;
-        String sql = "SELECT id_contenido, seccion, titulo, contenido, orden, activo FROM centro_ayuda "
-                   + "WHERE seccion = ? AND activo = 1 ORDER BY orden, id_contenido";
-        try (Connection conn = Conexion.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, seccion.trim().toUpperCase());
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) lista.add(mapear(rs));
-            }
-        } catch (Exception e) {
-            System.err.println("Error leyendo centro_ayuda: " + e.getMessage());
-        }
-        return lista;
-    }
-
-    private ContenidoAyuda mapear(ResultSet rs) throws SQLException {
-        ContenidoAyuda c = new ContenidoAyuda();
-        c.setIdContenido(rs.getInt("id_contenido"));
-        c.seccion = rs.getString("seccion");
-        c.titulo = rs.getString("titulo");
-        c.contenido = rs.getString("contenido");
-        c.orden = rs.getInt("orden");
-        c.activo = rs.getBoolean("activo");
-        return c;
-    }
 }

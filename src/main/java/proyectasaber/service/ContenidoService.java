@@ -1,9 +1,10 @@
 package proyectasaber.service;
 
-import proyectasaber.domain.ContenidoAyuda;
 import org.springframework.stereotype.Service;
-import proyectasaber.repository.jdbc.ContenidoAyudaDAO;
+import proyectasaber.domain.ContenidoAyuda;
+import proyectasaber.repository.jpa.ContenidoAyudaRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -12,9 +13,24 @@ import java.util.List;
 @Service
 public class ContenidoService {
 
-    private final ContenidoAyudaDAO dao = new ContenidoAyudaDAO();
+    private final ContenidoAyudaRepository repository;
+    private final ContenidoAyudaInitializer inicializador;
+
+    public ContenidoService(ContenidoAyudaRepository repository,
+                            ContenidoAyudaInitializer inicializador) {
+        this.repository = repository;
+        this.inicializador = inicializador;
+    }
 
     public List<ContenidoAyuda> listarPorSeccion(String seccion) {
-        return dao.listarPorSeccion(seccion);
+        inicializador.asegurar();
+        List<ContenidoAyuda> lista = new ArrayList<>();
+        if (seccion == null || seccion.trim().isEmpty()) return lista;
+        try {
+            lista = repository.listarActivosPorSeccion(seccion.trim().toUpperCase());
+        } catch (Exception e) {
+            System.err.println("Error leyendo centro_ayuda: " + e.getMessage());
+        }
+        return lista;
     }
 }

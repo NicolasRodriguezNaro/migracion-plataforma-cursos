@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import proyectasaber.repository.jdbc.ContenidoAyudaDAO;
+
 import proyectasaber.service.ContenidoService;
 import proyectasaber.util.ErrorUtil;
 
@@ -33,9 +33,9 @@ public class ContenidoController {
     @GetMapping
     public ResponseEntity<String> listar(@RequestParam(required = false) String accion) {
         String seccion;
-        if ("ayuda".equals(accion)) seccion = ContenidoAyudaDAO.SECCION_AYUDA;
-        else if ("contacto".equals(accion)) seccion = ContenidoAyudaDAO.SECCION_CONTACTO;
-        else if ("terminos".equals(accion)) seccion = ContenidoAyudaDAO.SECCION_TERMINOS;
+        if ("ayuda".equals(accion)) seccion = ContenidoAyuda.SECCION_AYUDA;
+        else if ("contacto".equals(accion)) seccion = ContenidoAyuda.SECCION_CONTACTO;
+        else if ("terminos".equals(accion)) seccion = ContenidoAyuda.SECCION_TERMINOS;
         else {
             return ResponseEntity.ok("{\"error\":\"Accion no valida\"}");
         }

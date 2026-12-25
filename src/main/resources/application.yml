@@ -9,6 +9,15 @@ server:
 spring:
   application:
     name: ProyectaSaber
+  jpa:
+    # El esquema ya existe y lo verifica EsquemaVerificador: JPA no lo modifica.
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   servlet:
     multipart:
       # Mismos limites que @MultipartConfig del CursoServlet original
