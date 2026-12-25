@@ -89,16 +89,17 @@ public class ConfiguracionEvaluacionIAService {
     public boolean actualizarConfiguracionEvaluacionIA(ConfiguracionEvaluacionIA c) {
         if (c == null) return false;
         try {
-            ConfiguracionEvaluacionIA actual = repository.findById(c.getIdConfiguracionEvaluacionIA()).orElse(null);
-            if (actual == null) return false;
-            actual.promptComportamientoConfiguracionEvaluacionIA = c.promptComportamientoConfiguracionEvaluacionIA;
-            actual.instruccionesVozConfiguracionEvaluacionIA = c.instruccionesVozConfiguracionEvaluacionIA;
-            actual.criterioCalificacionConfiguracionEvaluacionIA = c.criterioCalificacionConfiguracionEvaluacionIA;
-            actual.porcentajeMinimoAprobacionConfiguracionEvaluacionIA = c.porcentajeMinimoAprobacionConfiguracionEvaluacionIA;
-            actual.duracionMaximaSegundosConfiguracionEvaluacionIA = c.duracionMaximaSegundosConfiguracionEvaluacionIA;
-            actual.idEvaluacionOral = c.idEvaluacionOral;
-            repository.save(actual);
-            return true;
+            if (!repository.existsById(c.getIdConfiguracionEvaluacionIA())) return false;
+            Integer idEvalOral = c.idEvaluacionOral > 0 ? c.idEvaluacionOral : null;
+            int filas = repository.actualizarCampos(
+                    c.getIdConfiguracionEvaluacionIA(),
+                    c.promptComportamientoConfiguracionEvaluacionIA,
+                    c.instruccionesVozConfiguracionEvaluacionIA,
+                    c.criterioCalificacionConfiguracionEvaluacionIA,
+                    c.porcentajeMinimoAprobacionConfiguracionEvaluacionIA,
+                    c.duracionMaximaSegundosConfiguracionEvaluacionIA,
+                    idEvalOral);
+            return filas > 0;
         } catch (Exception e) {
             LogUtil.error(LOG, "ConfiguracionEvaluacionIAService.actualizarConfiguracionEvaluacionIA", e);
             return false;
@@ -118,11 +119,8 @@ public class ConfiguracionEvaluacionIAService {
 
     public boolean asignarConfiguracionEvaluacionIA(int idConfiguracionEvaluacionIA, int idEvaluacionOral) {
         try {
-            ConfiguracionEvaluacionIA actual = repository.findById(idConfiguracionEvaluacionIA).orElse(null);
-            if (actual == null) return false;
-            actual.idEvaluacionOral = idEvaluacionOral;
-            repository.save(actual);
-            return true;
+            Integer idEvalOral = idEvaluacionOral > 0 ? idEvaluacionOral : null;
+            return repository.asignarEvaluacionOral(idConfiguracionEvaluacionIA, idEvalOral) > 0;
         } catch (Exception e) {
             LogUtil.error(LOG, "ConfiguracionEvaluacionIAService.asignarConfiguracionEvaluacionIA", e);
             return false;
@@ -131,11 +129,7 @@ public class ConfiguracionEvaluacionIAService {
 
     public boolean desasignarConfiguracionEvaluacionIA(int idConfiguracionEvaluacionIA) {
         try {
-            ConfiguracionEvaluacionIA actual = repository.findById(idConfiguracionEvaluacionIA).orElse(null);
-            if (actual == null) return false;
-            actual.idEvaluacionOral = 0;
-            repository.save(actual);
-            return true;
+            return repository.asignarEvaluacionOral(idConfiguracionEvaluacionIA, null) > 0;
         } catch (Exception e) {
             LogUtil.error(LOG, "ConfiguracionEvaluacionIAService.desasignarConfiguracionEvaluacionIA", e);
             return false;
