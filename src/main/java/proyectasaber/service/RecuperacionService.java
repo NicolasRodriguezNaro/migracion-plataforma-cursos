@@ -5,7 +5,6 @@ import proyectasaber.domain.JsonUtil;
 import proyectasaber.domain.LoginConcurrencyGuard;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.TokenUtil;
-import proyectasaber.repository.jdbc.RecuperacionContrasenaDAO;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -39,15 +38,16 @@ public class RecuperacionService {
     private static final String MENSAJE_CODIGO_INVALIDO =
             "El codigo es invalido o expiro. Solicita uno nuevo.";
 
-    private final RecuperacionContrasenaDAO recuperacionDAO =
-            new RecuperacionContrasenaDAO();
+    private final RecuperacionContrasenaJpaService recuperacionJpaService;
     private final SesionService sesionService;
     private final LimiteAccionService limiteAccionService;
 
     public RecuperacionService(SesionService sesionService,
-                               LimiteAccionService limiteAccionService) {
+                               LimiteAccionService limiteAccionService,
+                               RecuperacionContrasenaJpaService recuperacionJpaService) {
         this.sesionService = sesionService;
         this.limiteAccionService = limiteAccionService;
+        this.recuperacionJpaService = recuperacionJpaService;
     }
 
     /** Resultado generico de una operacion: estado HTTP + cuerpo JSON. */
@@ -78,7 +78,7 @@ public class RecuperacionService {
             return okMensaje(MENSAJE_SOLICITUD);
         }
 
-        RecuperacionContrasenaDAO.Datos datos = recuperacionDAO.buscarPorEmail(emailNorm);
+        RecuperacionContrasenaJpaService.Datos datos = recuperacionJpaService.buscarPorEmail(emailNorm);
         if (datos == null) {
             // Mismo costo criptografico que un correo existente para no
             // revelar por tiempo si la cuenta esta registrada.
@@ -101,7 +101,7 @@ public class RecuperacionService {
             String codigo = generarCodigo();
             String hash = PasswordUtil.hashear(codigo);
             Date expiracion = new Date(System.currentTimeMillis() + VIGENCIA_CODIGO_MS);
-            if (recuperacionDAO.guardarCodigo(datos.idUsuario, hash, expiracion)) {
+            if (recuperacionJpaService.guardarCodigo(datos.idUsuario, hash, expiracion)) {
                 CorreoService.ResultadoEnvio envio =
                         CorreoService.enviarCodigoRecuperacion(
                                 datos.email, datos.nombre, codigo,
@@ -138,7 +138,7 @@ public class RecuperacionService {
             return error(503, "Servicio temporalmente no disponible");
         }
 
-        RecuperacionContrasenaDAO.Datos datos = recuperacionDAO.buscarPorEmail(emailNorm);
+        RecuperacionContrasenaJpaService.Datos datos = recuperacionJpaService.buscarPorEmail(emailNorm);
         if (datos == null || datos.hashCodigo == null || datos.hashCodigo.trim().isEmpty()
                 || datos.expiracionCodigo == null
                 || datos.expiracionCodigo.before(new Date())) {
@@ -171,7 +171,7 @@ public class RecuperacionService {
         String ticket = TokenUtil.generarToken();
         String hashTicket = TokenUtil.hashToken(ticket);
         Date expiracion = new Date(System.currentTimeMillis() + VIGENCIA_TICKET_MS);
-        if (!recuperacionDAO.guardarTicket(datos.idUsuario, hashTicket, expiracion)) {
+        if (!recuperacionJpaService.guardarTicket(datos.idUsuario, hashTicket, expiracion)) {
             return error(500, "No se pudo completar la verificacion");
         }
         return new Resultado(200, "{\"ok\":true,\"ticket\":\"" + escapeJson(ticket)
@@ -208,15 +208,15 @@ public class RecuperacionService {
         try (Connection conn = Conexion.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                RecuperacionContrasenaDAO.Datos datos =
-                        recuperacionDAO.buscarPorTicket(conn, hashTicket);
+                RecuperacionContrasenaJpaService.Datos datos =
+                        recuperacionJpaService.buscarPorTicket(conn, hashTicket);
                 if (datos == null || datos.expiracionTicket == null
                         || datos.expiracionTicket.before(new Date())) {
                     conn.rollback();
                     return error(200,
                             "El enlace de recuperacion expiro. Solicita un nuevo codigo.");
                 }
-                if (!recuperacionDAO.actualizarContrasena(conn, datos.idUsuario, hash)) {
+                if (!recuperacionJpaService.actualizarContrasena(conn, datos.idUsuario, hash)) {
                     throw new SQLException("No se pudo actualizar la contrasena");
                 }
                 // Cerrar todas las sesiones del usuario, incluida cualquiera

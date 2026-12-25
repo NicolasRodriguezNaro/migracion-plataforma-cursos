@@ -16,7 +16,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
-import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 
 import java.math.BigDecimal;
@@ -43,7 +42,7 @@ public class AdminService {
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
     private final UsuarioJpaService usuarioJpaService;
-    private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
+    private final ResumenGlobalJpaService resumenGlobalService;
     private final PerfilesJpaService perfilesJpaService;
     private final RecursoMultimediaJpaService recursoJpaService;
 
@@ -55,7 +54,8 @@ public class AdminService {
                         CursoVersionService versionService,
                         RecursoMultimediaJpaService recursoJpaService,
                         UsuarioJpaService usuarioJpaService,
-                        PerfilesJpaService perfilesJpaService) {
+                        PerfilesJpaService perfilesJpaService,
+                        ResumenGlobalJpaService resumenGlobalService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
@@ -65,6 +65,7 @@ public class AdminService {
         this.recursoJpaService = recursoJpaService;
         this.usuarioJpaService = usuarioJpaService;
         this.perfilesJpaService = perfilesJpaService;
+        this.resumenGlobalService = resumenGlobalService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -79,7 +80,7 @@ public class AdminService {
 
     public String resumenGlobalJson() {
         // Indicadores globales del sistema para el administrador.
-        ResumenGlobalDAO.Resumen r = resumenGlobalDAO.obtener();
+        ResumenGlobalJpaService.Resumen r = resumenGlobalService.obtener();
         return "{\"usuarios\":" + r.usuarios
                 + ",\"cursosActivos\":" + r.cursosActivos
                 + ",\"inscripciones\":" + r.inscripciones

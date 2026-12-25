@@ -53,4 +53,24 @@ public interface UsuarioRegistroRepository extends JpaRepository<UsuarioRegistro
     int guardarTokenVerificacion(@Param("id") int id,
                                  @Param("token") String token,
                                  @Param("expiracion") Date expiracion);
+
+    @Modifying
+    @Transactional
+    @Query("update UsuarioRegistro u set u.tokenRecuperacionUsuario = :token, "
+            + "u.fechaExpiracionRecuperacionUsuario = :expiracion, "
+            + "u.ticketRecuperacionUsuario = null, u.fechaExpiracionTicketUsuario = null "
+            + "where u.idUsuario = :id")
+    int guardarCodigoRecuperacion(@Param("id") int id,
+                                  @Param("token") String token,
+                                  @Param("expiracion") Date expiracion);
+
+    @Modifying
+    @Transactional
+    @Query("update UsuarioRegistro u set u.ticketRecuperacionUsuario = :token, "
+            + "u.fechaExpiracionTicketUsuario = :expiracion, "
+            + "u.tokenRecuperacionUsuario = null, u.fechaExpiracionRecuperacionUsuario = null "
+            + "where u.idUsuario = :id")
+    int guardarTicketRecuperacion(@Param("id") int id,
+                                  @Param("token") String token,
+                                  @Param("expiracion") Date expiracion);
 }

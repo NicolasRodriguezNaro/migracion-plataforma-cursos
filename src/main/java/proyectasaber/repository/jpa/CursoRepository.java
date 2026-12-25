@@ -39,6 +39,9 @@ public interface CursoRepository extends JpaRepository<Curso, Integer> {
             nativeQuery = true)
     long contarCursosActivos(@Param("idDocente") int idDocente);
 
+    @Query(value = "SELECT COUNT(*) FROM curso WHERE activo_curso = 1", nativeQuery = true)
+    long contarCursosActivosGlobal();
+
     @Query(value = "SELECT COUNT(*) FROM inscripcion i "
             + "INNER JOIN curso_version cv ON i.id_curso_version = cv.id_curso_version "
             + "INNER JOIN curso c ON cv.id_curso = c.id_curso "

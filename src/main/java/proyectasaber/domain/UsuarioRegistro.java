@@ -53,6 +53,20 @@ public class UsuarioRegistro {
     @Column(name = "fecha_expiracion_verificacion_usuario")
     public Date fechaExpiracionVerificacionUsuario;
 
+    @Column(name = "token_recuperacion_usuario", length = 255)
+    public String tokenRecuperacionUsuario;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "fecha_expiracion_recuperacion_usuario")
+    public Date fechaExpiracionRecuperacionUsuario;
+
+    @Column(name = "ticket_recuperacion_usuario", length = 64)
+    public String ticketRecuperacionUsuario;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "fecha_expiracion_ticket_usuario")
+    public Date fechaExpiracionTicketUsuario;
+
     public UsuarioRegistro() {}
 
     public int getIdUsuario() { return idUsuario; }

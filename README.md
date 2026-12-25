@@ -192,9 +192,13 @@ los recursos sean validos.
     `PerfilesJpaService` + un repositorio por perfil; las actualizaciones de
     perfil y altas en registro conservan las transacciones JDBC existentes, y
     `aprobarDocente` mantiene la transaccion sobre docente y usuario.
+  - Resumen global y recuperacion de contrasena (`usuario`, `curso`,
+    `inscripcion`, `certificado`): `ResumenGlobalJpaService` (conteos sobre
+    repositorios JPA) y `RecuperacionContrasenaJpaService` (actualizaciones
+    JPQL y variantes con `Connection` para el cambio transaccional de
+    contrasena y revocacion de sesiones).
 - Pendientes (siguen con los DAOs JDBC): finanzas/pagos/facturas/suscripciones,
-  resumen global, sesion oral, mensajes de conversacion y recuperacion de
-  contrasena.
+  sesion oral y mensajes de conversacion.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.
