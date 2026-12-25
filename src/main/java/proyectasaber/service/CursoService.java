@@ -14,7 +14,6 @@ import proyectasaber.domain.Tema;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.TipoRecurso;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.service.RecursoMultimediaJpaService.ResultadoGuardado;
 import proyectasaber.util.LogUtil;
 
@@ -51,6 +50,7 @@ public class CursoService {
     private final RecursoMultimediaJpaService recursoJpaService;
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final RolJpaService rolJpaService;
+    private final PerfilesJpaService perfilesJpaService;
     private final AlmacenamientoService almacenamiento;
 
     public CursoService(AlmacenamientoService almacenamiento,
@@ -59,7 +59,8 @@ public class CursoService {
                         CursoJpaService cursoJpaService,
                         CursoVersionService versionService,
                         RecursoMultimediaJpaService recursoJpaService,
-                        RolJpaService rolJpaService) {
+                        RolJpaService rolJpaService,
+                        PerfilesJpaService perfilesJpaService) {
         this.almacenamiento = almacenamiento;
         this.moduloService = moduloService;
         this.temaService = temaService;
@@ -67,6 +68,7 @@ public class CursoService {
         this.versionService = versionService;
         this.recursoJpaService = recursoJpaService;
         this.rolJpaService = rolJpaService;
+        this.perfilesJpaService = perfilesJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -174,7 +176,7 @@ public class CursoService {
     // ---------- Lecturas (GET) ----------
 
     public String usoAlmacenamientoJson(int idDocente) {
-        Docente d = new DocenteDAO().buscarPorId(idDocente);
+        Docente d = perfilesJpaService.buscarDocentePorId(idDocente);
         long cuota = d != null ? d.cuotaAlmacenamientoBytesDocente : 2147483648L;
         long uso = recursoJpaService.usoPorDocente(idDocente);
         return "{\"docenteId\":" + idDocente + ",\"usoBytes\":" + uso + ",\"cuotaBytes\":" + cuota + "}";
@@ -582,8 +584,7 @@ public class CursoService {
 
     private long cuotaDeDocente(int idDocente) {
         try {
-            DocenteDAO dao = new DocenteDAO();
-            Docente d = dao.buscarPorId(idDocente);
+            Docente d = perfilesJpaService.buscarDocentePorId(idDocente);
             if (d != null && d.cuotaAlmacenamientoBytesDocente > 0) {
                 return d.cuotaAlmacenamientoBytesDocente;
             }

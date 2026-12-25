@@ -8,7 +8,6 @@ import proyectasaber.domain.CursoVersion;
 import proyectasaber.domain.Inscripcion;
 import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.RutaAprendizaje;
-import proyectasaber.repository.jdbc.AutodidactaDAO;
 
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +20,7 @@ import java.util.Set;
 @Service
 public class AutodidactaService {
 
-    private final AutodidactaDAO autodidactaDAO = new AutodidactaDAO();
+    private final PerfilesJpaService perfilesJpaService;
     private final RutaAprendizajeService rutaService;
     private final CursoEnRutaService cursoEnRutaService;
     private final CursoJpaService cursoJpaService;
@@ -34,13 +33,15 @@ public class AutodidactaService {
                               CursoJpaService cursoJpaService,
                               CursoVersionService versionService,
                               InscripcionJpaService inscripcionJpaService,
-                              UsuarioJpaService usuarioJpaService) {
+                              UsuarioJpaService usuarioJpaService,
+                              PerfilesJpaService perfilesJpaService) {
         this.rutaService = rutaService;
         this.cursoEnRutaService = cursoEnRutaService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.inscripcionJpaService = inscripcionJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.perfilesJpaService = perfilesJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -134,7 +135,7 @@ public class AutodidactaService {
     }
 
     public String perfilJson(int id) {
-        Autodidacta a = autodidactaDAO.buscarPorId(id);
+        Autodidacta a = perfilesJpaService.buscarAutodidactaPorId(id);
         if (a == null) {
             return "{\"error\":\"Autodidacta no encontrado\"}";
         }
@@ -197,7 +198,7 @@ public class AutodidactaService {
     // ---------- Perfil ----------
 
     public Resultado actualizarPerfil(int id, DatosPerfil datos) {
-        Autodidacta a = autodidactaDAO.buscarPorId(id);
+        Autodidacta a = perfilesJpaService.buscarAutodidactaPorId(id);
         if (a == null) {
             return new Resultado(200, "{\"error\":\"Autodidacta no encontrado\"}");
         }
@@ -214,7 +215,7 @@ public class AutodidactaService {
         if (datos.areaInteres() != null) a.areaInteresAutodidacta = datos.areaInteres();
 
         boolean okUsuario = usuarioJpaService.actualizarUsuario(a);
-        boolean okAuto = autodidactaDAO.actualizarAutodidacta(a);
+        boolean okAuto = perfilesJpaService.actualizarAutodidacta(a);
         return new Resultado(200, (okUsuario || okAuto)
                 ? "{\"mensaje\":\"Perfil actualizado\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");

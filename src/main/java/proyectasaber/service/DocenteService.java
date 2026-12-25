@@ -10,7 +10,6 @@ import proyectasaber.domain.PasswordUtil;
 import proyectasaber.domain.ReporteDesempeno;
 import proyectasaber.domain.ResultadoOralPendiente;
 import proyectasaber.repository.jdbc.AutorizacionDAO;
-import proyectasaber.repository.jdbc.DocenteDAO;
 
 import java.sql.Connection;
 import java.util.List;
@@ -22,7 +21,7 @@ import java.util.List;
 @Service
 public class DocenteService {
 
-    private final DocenteDAO docenteDAO = new DocenteDAO();
+    private final PerfilesJpaService perfilesJpaService;
     private final CursoJpaService cursoJpaService;
     private final CursoVersionService versionService;
     private final ReporteDesempenoService reporteDesempenoService;
@@ -34,12 +33,14 @@ public class DocenteService {
                           CursoJpaService cursoJpaService,
                           CursoVersionService versionService,
                           ResultadoEvaluacionJpaService resultadoJpaService,
-                          UsuarioJpaService usuarioJpaService) {
+                          UsuarioJpaService usuarioJpaService,
+                          PerfilesJpaService perfilesJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.cursoJpaService = cursoJpaService;
         this.versionService = versionService;
         this.resultadoJpaService = resultadoJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.perfilesJpaService = perfilesJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -54,7 +55,7 @@ public class DocenteService {
     // ---------- Lecturas (GET) ----------
 
     public String perfilJson(int id, Integer sesionId, boolean esAdmin) {
-        Docente d = docenteDAO.buscarPorId(id);
+        Docente d = perfilesJpaService.buscarDocentePorId(id);
         if (d == null) {
             return "{\"error\":\"Docente no encontrado\"}";
         }
@@ -136,7 +137,7 @@ public class DocenteService {
 
     public Resultado actualizarPerfil(int id, boolean esPropia, Integer sesionActualId,
             DatosPerfil datos, String baseUrl) throws Exception {
-        Docente d = docenteDAO.buscarPorId(id);
+        Docente d = perfilesJpaService.buscarDocentePorId(id);
         if (d == null) {
             return new Resultado(200, "{\"error\":\"Docente no encontrado\"}");
         }
@@ -163,7 +164,7 @@ public class DocenteService {
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
                         conn, d, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true,
-                        usuarioJpaService);
+                        usuarioJpaService, perfilesJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");

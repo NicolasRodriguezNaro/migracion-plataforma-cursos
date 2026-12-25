@@ -188,9 +188,13 @@ los recursos sean validos.
     (entidad `UsuarioRegistro` traducida a la jerarquia de dominio `Usuario`);
     las variantes con `Connection` conservan las transacciones JDBC de registro
     y perfil.
-- Pendientes (siguen con los DAOs JDBC): perfiles (administrador, docente,
-  estudiante y autodidacta), finanzas/pagos/facturas/suscripciones, resumen
-  global, sesion oral, mensajes de conversacion y recuperacion de contrasena.
+  - Perfiles (`administrador`, `docente`, `estudiante`, `autodidacta`):
+    `PerfilesJpaService` + un repositorio por perfil; las actualizaciones de
+    perfil y altas en registro conservan las transacciones JDBC existentes, y
+    `aprobarDocente` mantiene la transaccion sobre docente y usuario.
+- Pendientes (siguen con los DAOs JDBC): finanzas/pagos/facturas/suscripciones,
+  resumen global, sesion oral, mensajes de conversacion y recuperacion de
+  contrasena.
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
 - `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.

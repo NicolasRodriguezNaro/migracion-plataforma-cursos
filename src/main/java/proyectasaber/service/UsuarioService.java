@@ -16,10 +16,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoSuscripcion;
 import proyectasaber.domain.enums.Rol;
 import org.springframework.stereotype.Service;
-import proyectasaber.repository.jdbc.AdministradorDAO;
-import proyectasaber.repository.jdbc.AutodidactaDAO;
-import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.EstudianteDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 import proyectasaber.util.LogUtil;
 
@@ -49,6 +45,7 @@ public class UsuarioService {
     private final IntentoLoginService intentoLoginService;
     private final LimiteAccionService limiteAccionService;
     private final RolJpaService rolJpaService;
+    private final PerfilesJpaService perfilesJpaService;
     private final PlanSuscripcionService planSuscripcionService;
 
     public UsuarioService(PlanSuscripcionService planSuscripcionService,
@@ -56,13 +53,15 @@ public class UsuarioService {
                           IntentoLoginService intentoLoginService,
                           LimiteAccionService limiteAccionService,
                           RolJpaService rolJpaService,
-                          UsuarioJpaService usuarioJpaService) {
+                          UsuarioJpaService usuarioJpaService,
+                          PerfilesJpaService perfilesJpaService) {
         this.planSuscripcionService = planSuscripcionService;
         this.sesionService = sesionService;
         this.intentoLoginService = intentoLoginService;
         this.limiteAccionService = limiteAccionService;
         this.rolJpaService = rolJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.perfilesJpaService = perfilesJpaService;
     }
 
     // Los contadores se registran despues de una contrasena incorrecta. Una
@@ -119,12 +118,11 @@ public class UsuarioService {
             ",\"correoVerificado\":" + u.correoVerificadoUsuario);
         if (u.rolUsuario == Rol.DOCENTE) {
             try {
-                DocenteDAO docenteDAO = new DocenteDAO();
-                Docente d = docenteDAO.buscarPorId(u.getIdUsuario());
+                Docente d = perfilesJpaService.buscarDocentePorId(u.getIdUsuario());
                 if (d != null) {
                     sb.append(",\"aprobadoDocente\":").append(d.aprobadoDocente);
                     sb.append(",\"cuotaBytes\":").append(d.cuotaAlmacenamientoBytesDocente);
-                    sb.append(",\"usoBytes\":").append(docenteDAO.usoAlmacenamiento(u.getIdUsuario()));
+                    sb.append(",\"usoBytes\":").append(perfilesJpaService.usoAlmacenamiento(u.getIdUsuario()));
                 }
             } catch (Exception e) { }
         }
@@ -197,8 +195,7 @@ public class UsuarioService {
                         "{\"error\":\"Tu cuenta esta desactivada. Contacta al administrador.\"}", null, null);
             }
             if (u.rolUsuario == Rol.DOCENTE) {
-                DocenteDAO docenteDAO = new DocenteDAO();
-                Docente d = docenteDAO.buscarPorId(u.getIdUsuario());
+                Docente d = perfilesJpaService.buscarDocentePorId(u.getIdUsuario());
                 if (d != null && !d.aprobadoDocente) {
                     return new ResultadoLogin(200,
                             "{\"error\":\"Tu cuenta docente esta pendiente de aprobacion por el administrador.\"}",
@@ -450,23 +447,23 @@ public class UsuarioService {
             d.aprobadoDocente = false;
             d.fechaAprobacionDocente = null;
             d.cuotaAlmacenamientoBytesDocente = 2147483648L;
-            ok = new DocenteDAO().crearDocente(conn, d);
+            ok = perfilesJpaService.crearDocente(conn, d);
         } else if ("ESTUDIANTE".equals(rol)) {
             Estudiante e = new Estudiante();
             e.setIdUsuario(u.getIdUsuario());
             e.gradoEstudiante = datos.grado();
             e.institucionEstudiante = datos.institucion();
-            ok = new EstudianteDAO().crearEstudiante(conn, e);
+            ok = perfilesJpaService.crearEstudiante(conn, e);
         } else if ("AUTODIDACTA".equals(rol)) {
             Autodidacta a = new Autodidacta();
             a.setIdUsuario(u.getIdUsuario());
             a.cargoAutodidacta = datos.cargo();
             a.areaInteresAutodidacta = datos.areaInteres();
-            ok = new AutodidactaDAO().crearAutodidacta(conn, a);
+            ok = perfilesJpaService.crearAutodidacta(conn, a);
         } else if ("ADMINISTRADOR".equals(rol)) {
             Administrador a = new Administrador();
             a.setIdUsuario(u.getIdUsuario());
-            ok = new AdministradorDAO().crearAdministrador(conn, a);
+            ok = perfilesJpaService.crearAdministrador(conn, a);
         }
         if (!ok) return false;
         // RBAC: todo usuario nuevo queda registrado tambien en usuario_rol.
@@ -538,7 +535,7 @@ public class UsuarioService {
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
                         conn, u, emailOriginal, contrasenaCambiada,
-                        sesionConservar, baseUrl, false, usuarioJpaService);
+                        sesionConservar, baseUrl, false, usuarioJpaService, perfilesJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");
@@ -601,7 +598,7 @@ public class UsuarioService {
         if (!docente.correoVerificadoUsuario) {
             return new Resultado(409, "{\"error\":\"El docente aun no ha verificado su correo\"}");
         }
-        boolean ok = new DocenteDAO().aprobarDocente(id);
+        boolean ok = perfilesJpaService.aprobarDocente(id);
         return new Resultado(200, ok ? "{\"mensaje\":\"Docente aprobado\"}" : "{\"error\":\"No se pudo aprobar\"}");
     }
 

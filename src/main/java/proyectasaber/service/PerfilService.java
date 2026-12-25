@@ -9,9 +9,6 @@ import proyectasaber.domain.Docente;
 import proyectasaber.domain.Estudiante;
 import proyectasaber.domain.TokenUtil;
 import proyectasaber.domain.Usuario;
-import proyectasaber.repository.jdbc.AdministradorDAO;
-import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.EstudianteDAO;
 
 /**
  * JAVA-01 / JAVA-02 / JAVA-04: reglas comunes de actualizacion de perfil.
@@ -51,7 +48,8 @@ public final class PerfilService {
             String emailOriginal, boolean contrasenaCambiada,
             int idSesionActual, String baseUrl,
             boolean actualizarPerfilEspecifico,
-            UsuarioJpaService usuarioJpaService) throws SQLException {
+            UsuarioJpaService usuarioJpaService,
+            PerfilesJpaService perfilesJpaService) throws SQLException {
         Resultado res = new Resultado();
 
         String emailNuevo = u.emailUsuario != null ? u.emailUsuario.trim() : "";
@@ -101,11 +99,11 @@ public final class PerfilService {
         if (actualizarPerfilEspecifico) {
             boolean okPerfil;
             if (u instanceof Estudiante) {
-                okPerfil = new EstudianteDAO().actualizarEstudiante(conn, (Estudiante) u);
+                okPerfil = perfilesJpaService.actualizarEstudiante(conn, (Estudiante) u);
             } else if (u instanceof Docente) {
-                okPerfil = new DocenteDAO().actualizarDocente(conn, (Docente) u);
+                okPerfil = perfilesJpaService.actualizarDocente(conn, (Docente) u);
             } else if (u instanceof Administrador) {
-                okPerfil = new AdministradorDAO().actualizarAdministrador(conn,
+                okPerfil = perfilesJpaService.actualizarAdministrador(conn,
                         (Administrador) u);
             } else {
                 okPerfil = true;

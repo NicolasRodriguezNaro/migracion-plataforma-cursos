@@ -16,8 +16,6 @@ import proyectasaber.domain.Usuario;
 import proyectasaber.domain.enums.EstadoCursoVersion;
 import proyectasaber.domain.enums.Rol;
 import proyectasaber.domain.enums.TipoPlan;
-import proyectasaber.repository.jdbc.AdministradorDAO;
-import proyectasaber.repository.jdbc.DocenteDAO;
 import proyectasaber.repository.jdbc.ResumenGlobalDAO;
 import proyectasaber.repository.jdbc.SuscripcionDAO;
 
@@ -44,10 +42,9 @@ public class AdminService {
     private final PlanSuscripcionService planSuscripcionService;
     private final ConfiguracionSistemaService configuracionSistemaService;
     private final ConfiguracionPagosWompiService configuracionPagosWompiService;
-    private final AdministradorDAO administradorDAO = new AdministradorDAO();
     private final UsuarioJpaService usuarioJpaService;
     private final ResumenGlobalDAO resumenGlobalDAO = new ResumenGlobalDAO();
-    private final DocenteDAO docenteDAO = new DocenteDAO();
+    private final PerfilesJpaService perfilesJpaService;
     private final RecursoMultimediaJpaService recursoJpaService;
 
     public AdminService(ReporteDesempenoService reporteDesempenoService,
@@ -57,7 +54,8 @@ public class AdminService {
                         CursoJpaService cursoJpaService,
                         CursoVersionService versionService,
                         RecursoMultimediaJpaService recursoJpaService,
-                        UsuarioJpaService usuarioJpaService) {
+                        UsuarioJpaService usuarioJpaService,
+                        PerfilesJpaService perfilesJpaService) {
         this.reporteDesempenoService = reporteDesempenoService;
         this.configuracionSistemaService = configuracionSistemaService;
         this.planSuscripcionService = planSuscripcionService;
@@ -66,6 +64,7 @@ public class AdminService {
         this.versionService = versionService;
         this.recursoJpaService = recursoJpaService;
         this.usuarioJpaService = usuarioJpaService;
+        this.perfilesJpaService = perfilesJpaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -222,7 +221,7 @@ public class AdminService {
     }
 
     public String perfilAdministradorJson(int id) {
-        Administrador a = administradorDAO.buscarPorId(id);
+        Administrador a = perfilesJpaService.buscarAdministradorPorId(id);
         if (a == null) {
             return "{\"error\":\"Administrador no encontrado\"}";
         }
@@ -498,7 +497,7 @@ public class AdminService {
 
     public Resultado actualizarPerfilAdministrador(int id, Integer idSesionActual,
             DatosPerfil datos, String baseUrl) throws Exception {
-        Administrador a = administradorDAO.buscarPorId(id);
+        Administrador a = perfilesJpaService.buscarAdministradorPorId(id);
         if (a == null) {
             return new Resultado(200, "{\"error\":\"Administrador no encontrado\"}");
         }
@@ -523,7 +522,7 @@ public class AdminService {
             try {
                 PerfilService.Resultado res = PerfilService.actualizar(
                         conn, a, emailOriginal, contrasenaCambiada, sesionConservar, baseUrl, true,
-                        usuarioJpaService);
+                        usuarioJpaService, perfilesJpaService);
                 if (!res.ok()) {
                     conn.rollback();
                     return new Resultado(200, "{\"error\":\"" + escapeJson(res.error) + "\"}");
@@ -551,7 +550,7 @@ public class AdminService {
     public String docentesPendientesJson() {
         StringBuilder sb = new StringBuilder("[");
         boolean primero = true;
-        for (Docente d : docenteDAO.listarTodos()) {
+        for (Docente d : perfilesJpaService.listarDocentes()) {
             if (d.aprobadoDocente) continue;
             Usuario u = usuarioJpaService.buscarPorId(d.getIdDocente());
             if (!primero) sb.append(",");
@@ -568,12 +567,12 @@ public class AdminService {
     }
 
     public Resultado aprobarDocente(int idDoc) {
-        boolean ok = docenteDAO.aprobarDocente(idDoc);
+        boolean ok = perfilesJpaService.aprobarDocente(idDoc);
         return new Resultado(200, ok ? "{\"mensaje\":\"Docente aprobado\"}" : "{\"error\":\"No se pudo aprobar\"}");
     }
 
     public String usoAlmacenamientoJson(int docenteId) {
-        Docente d = docenteDAO.buscarPorId(docenteId);
+        Docente d = perfilesJpaService.buscarDocentePorId(docenteId);
         long cuota = d != null ? d.cuotaAlmacenamientoBytesDocente : 2147483648L;
         long uso = recursoJpaService.usoPorDocente(docenteId);
         return "{\"docenteId\":" + docenteId + ",\"usoBytes\":" + uso + ",\"cuotaBytes\":" + cuota + "}";
@@ -584,7 +583,7 @@ public class AdminService {
         if (mb < 0 || mb > 102400) {
             return new Resultado(200, "{\"error\":\"La cuota debe estar entre 0 y 102400 MB\"}");
         }
-        boolean ok = docenteDAO.actualizarCuota(docenteId, mb * 1024L * 1024L);
+        boolean ok = perfilesJpaService.actualizarCuota(docenteId, mb * 1024L * 1024L);
         return new Resultado(200, ok ? "{\"mensaje\":\"Cuota actualizada\"}" : "{\"error\":\"No se pudo actualizar\"}");
     }
 
