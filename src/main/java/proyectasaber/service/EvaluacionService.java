@@ -21,10 +21,8 @@ import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.InscripcionDAO;
 import proyectasaber.repository.jdbc.MensajeConversacionDAO;
-import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.ResultadoEvaluacionDAO;
 import proyectasaber.repository.jdbc.SesionEvaluacionOralDAO;
-import proyectasaber.repository.jdbc.TemaDAO;
 import proyectasaber.repository.jpa.EvaluacionRepository;
 
 import java.util.ArrayList;
@@ -46,18 +44,22 @@ public class EvaluacionService {
     private final ConfiguracionEvaluacionIAService configuracionIAService;
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO cursoVersionDAO = new CursoVersionDAO();
-    private final ModuloDAO moduloDAO = new ModuloDAO();
-    private final TemaDAO temaDAO = new TemaDAO();
+    private final ModuloService moduloService;
+    private final TemaService temaService;
     private final SesionEvaluacionOralDAO sesionDAO = new SesionEvaluacionOralDAO();
     private final MensajeConversacionDAO mensajeDAO = new MensajeConversacionDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
 
     public EvaluacionService(ConfiguracionEvaluacionIAService configuracionIAService,
                              PreguntaService preguntaService,
-                             EvaluacionRepository evaluacionRepository) {
+                             EvaluacionRepository evaluacionRepository,
+                             ModuloService moduloService,
+                             TemaService temaService) {
         this.configuracionIAService = configuracionIAService;
         this.preguntaService = preguntaService;
         this.evaluacionRepository = evaluacionRepository;
+        this.moduloService = moduloService;
+        this.temaService = temaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -235,8 +237,8 @@ public class EvaluacionService {
         for (Curso c : cursos) {
             CursoVersion version = versionParaEvaluaciones(c.getIdCurso());
             if (version == null) continue;
-            for (Modulo m : moduloDAO.buscarPorCursoVersion(version.getIdCursoVersion())) {
-                for (Tema t : temaDAO.buscarPorModulo(m.getIdModulo())) {
+            for (Modulo m : moduloService.buscarPorCursoVersion(version.getIdCursoVersion())) {
+                for (Tema t : temaService.buscarPorModulo(m.getIdModulo())) {
                     for (Evaluacion e : evaluacionRepository.buscarPorTema(t.getIdTema())) {
                         if (!primero) sb.append(",");
                         primero = false;
@@ -280,9 +282,9 @@ public class EvaluacionService {
 
     private String[] contextoDeTema(int idTema) {
         if (idTema <= 0) return new String[]{"", "0", "0", ""};
-        Tema t = temaDAO.buscarPorId(idTema);
+        Tema t = temaService.buscarPorId(idTema);
         if (t == null) return new String[]{"", "0", "0", ""};
-        Modulo m = moduloDAO.buscarPorId(t.idModulo);
+        Modulo m = moduloService.buscarPorId(t.idModulo);
         if (m == null) return new String[]{"", "0", "0", t.tituloTema};
         CursoVersion cv = cursoVersionDAO.buscarPorId(m.idCursoVersion);
         if (cv == null) return new String[]{"", "0", "0", t.tituloTema};

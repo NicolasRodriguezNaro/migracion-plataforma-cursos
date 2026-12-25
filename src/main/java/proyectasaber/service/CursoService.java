@@ -17,11 +17,9 @@ import proyectasaber.repository.jdbc.AutorizacionDAO;
 import proyectasaber.repository.jdbc.CursoDAO;
 import proyectasaber.repository.jdbc.CursoVersionDAO;
 import proyectasaber.repository.jdbc.DocenteDAO;
-import proyectasaber.repository.jdbc.ModuloDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO;
 import proyectasaber.repository.jdbc.RecursoMultimediaDAO.ResultadoGuardado;
 import proyectasaber.repository.jdbc.RolDAO;
-import proyectasaber.repository.jdbc.TemaDAO;
 import proyectasaber.util.LogUtil;
 
 import java.io.File;
@@ -52,15 +50,19 @@ public class CursoService {
 
     private final CursoDAO cursoDAO = new CursoDAO();
     private final CursoVersionDAO versionDAO = new CursoVersionDAO();
-    private final ModuloDAO moduloDAO = new ModuloDAO();
-    private final TemaDAO temaDAO = new TemaDAO();
+    private final ModuloService moduloService;
+    private final TemaService temaService;
     private final RecursoMultimediaDAO recursoDAO = new RecursoMultimediaDAO();
     private final AutorizacionDAO authDAO = new AutorizacionDAO();
     private final RolDAO rolDAO = new RolDAO();
     private final AlmacenamientoService almacenamiento;
 
-    public CursoService(AlmacenamientoService almacenamiento) {
+    public CursoService(AlmacenamientoService almacenamiento,
+                        ModuloService moduloService,
+                        TemaService temaService) {
         this.almacenamiento = almacenamiento;
+        this.moduloService = moduloService;
+        this.temaService = temaService;
     }
 
     /** Resultado de una operacion: estado HTTP + cuerpo JSON. */
@@ -205,7 +207,7 @@ public class CursoService {
     }
 
     public String modulosJson(int idVersion) {
-        List<Modulo> lista = moduloDAO.buscarPorCursoVersion(idVersion);
+        List<Modulo> lista = moduloService.buscarPorCursoVersion(idVersion);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Modulo m = lista.get(i);
@@ -219,7 +221,7 @@ public class CursoService {
     }
 
     public String temasJson(int moduloId) {
-        List<Tema> lista = temaDAO.buscarPorModulo(moduloId);
+        List<Tema> lista = temaService.buscarPorModulo(moduloId);
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < lista.size(); i++) {
             Tema t = lista.get(i);
@@ -298,7 +300,7 @@ public class CursoService {
         m.tituloModulo = titulo;
         m.ordenModulo = orden;
         m.idCursoVersion = versionId;
-        boolean ok = moduloDAO.crearModulo(m);
+        boolean ok = moduloService.crearModulo(m);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Modulo creado\",\"id\":" + m.getIdModulo() + "}"
                 : "{\"error\":\"No se pudo crear\"}");
@@ -309,7 +311,7 @@ public class CursoService {
         m.setIdModulo(idModulo);
         m.tituloModulo = titulo;
         m.ordenModulo = orden;
-        boolean ok = moduloDAO.actualizarModulo(m);
+        boolean ok = moduloService.actualizarModulo(m);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Modulo actualizado\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");
@@ -317,7 +319,7 @@ public class CursoService {
 
     public boolean eliminarModulo(int idModulo) {
         List<String> urls = urlsDeModulo(idModulo);
-        boolean ok = moduloDAO.eliminarModulo(idModulo);
+        boolean ok = moduloService.eliminarModulo(idModulo);
         if (ok) for (String u : urls) almacenamiento.borrarFisico(u);
         return ok;
     }
@@ -325,7 +327,7 @@ public class CursoService {
     private List<String> urlsDeModulo(int idModulo) {
         List<String> urls = new ArrayList<>();
         try {
-            for (Tema t : temaDAO.buscarPorModulo(idModulo)) {
+            for (Tema t : temaService.buscarPorModulo(idModulo)) {
                 urls.addAll(urlsDeTema(t.getIdTema()));
             }
         } catch (Exception e) { }
@@ -340,7 +342,7 @@ public class CursoService {
         t.contenidoTema = contenido;
         t.ordenTema = orden;
         t.idModulo = idModulo;
-        boolean ok = temaDAO.crearTema(t);
+        boolean ok = temaService.crearTema(t);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Tema creado\",\"id\":" + t.getIdTema() + "}"
                 : "{\"error\":\"No se pudo crear\"}");
@@ -352,7 +354,7 @@ public class CursoService {
         t.tituloTema = titulo;
         t.contenidoTema = contenido;
         t.ordenTema = orden;
-        boolean ok = temaDAO.actualizarTema(t);
+        boolean ok = temaService.actualizarTema(t);
         return new Resultado(200, ok
                 ? "{\"mensaje\":\"Tema actualizado\"}"
                 : "{\"error\":\"No se pudo actualizar\"}");
@@ -360,7 +362,7 @@ public class CursoService {
 
     public boolean eliminarTema(int idTema) {
         List<String> urls = urlsDeTema(idTema);
-        boolean ok = temaDAO.eliminarTema(idTema);
+        boolean ok = temaService.eliminarTema(idTema);
         if (ok) for (String u : urls) almacenamiento.borrarFisico(u);
         return ok;
     }
@@ -627,20 +629,20 @@ public class CursoService {
     }
 
     private void clonarContenido(int idVersionOrigen, int idVersionDestino) {
-        for (Modulo m : moduloDAO.buscarPorCursoVersion(idVersionOrigen)) {
+        for (Modulo m : moduloService.buscarPorCursoVersion(idVersionOrigen)) {
             Modulo nuevoModulo = new Modulo();
             nuevoModulo.tituloModulo = m.tituloModulo;
             nuevoModulo.ordenModulo = m.ordenModulo;
             nuevoModulo.idCursoVersion = idVersionDestino;
-            if (!moduloDAO.crearModulo(nuevoModulo)) continue;
+            if (!moduloService.crearModulo(nuevoModulo)) continue;
 
-            for (Tema t : temaDAO.buscarPorModulo(m.getIdModulo())) {
+            for (Tema t : temaService.buscarPorModulo(m.getIdModulo())) {
                 Tema nuevoTema = new Tema();
                 nuevoTema.tituloTema = t.tituloTema;
                 nuevoTema.contenidoTema = t.contenidoTema;
                 nuevoTema.ordenTema = t.ordenTema;
                 nuevoTema.idModulo = nuevoModulo.getIdModulo();
-                if (!temaDAO.crearTema(nuevoTema)) continue;
+                if (!temaService.crearTema(nuevoTema)) continue;
 
                 for (RecursoMultimedia r : recursoDAO.buscarPorTema(t.getIdTema())) {
                     RecursoMultimedia nr = new RecursoMultimedia();

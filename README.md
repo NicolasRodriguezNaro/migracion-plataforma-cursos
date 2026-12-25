@@ -157,6 +157,8 @@ los recursos sean validos.
     transacciones de recuperacion y perfil).
   - Evaluaciones (`evaluacion`, `evaluacion_escrita`, `evaluacion_oral`):
     `EvaluacionRepository` con herencia JOINED y `ContextoOral` como bean Spring.
+  - Modulos y temas (`modulo`, `tema`): `ModuloService` + `ModuloRepository` y
+    `TemaService` + `TemaRepository`.
 - Pendientes (siguen con los DAOs JDBC): usuarios/roles (incluido el
   perfil `autodidacta`), cursos,
   inscripciones, evaluaciones, certificados, finanzas/pagos/Wompi,
