@@ -239,4 +239,4 @@ los recursos sean validos.
     de Hibernate 7 (no bloqueantes; pendiente migrar fechas a `java.time`).
 - Verificacion de cada incremento: `mvnw package`, smoke test `77/77 OK` y
   comparacion de respuestas contra la version JDBC.
-- `main` (tag `v1.0.0-jdbc`) conserva la version estable con JDBC.
+- El tag `v1.0.0-jdbc` conserva la version estable con JDBC.
